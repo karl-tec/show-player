@@ -1,0 +1,1343 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Show player</title>
+<meta name="description" content="An offline audio player for running sound at a live show. Songs and sound effects sit on large coloured buttons sorted into tabs and can come from a music folder. A pasted running order builds a show with one part per line; a double tap starts or stops one. The bottom shows the current song as a waveform with elapsed and remaining time. Dark cue player, soundboard, sample deck, cart player.">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#17151c">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Show player">
+<style>
+:root{color-scheme:dark;--bg:#17151c;--deck:#221f29;--line:#3d3848;--ink:#f6f3f8;--dim:#b3abbe;--hot:#ff6f5e}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%;margin:0}
+body{display:flex;flex-direction:column;background:var(--bg);color:var(--ink);font:16px/1.4 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;font-variant-numeric:tabular-nums;overflow:hidden;-webkit-tap-highlight-color:transparent;padding:env(safe-area-inset-top,0px) env(safe-area-inset-right,0px) 0 env(safe-area-inset-left,0px)}
+button,input,select{font:inherit;color:inherit}
+button{cursor:pointer;touch-action:manipulation;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+:focus-visible{outline:3px solid #fff;outline-offset:2px}
+[hidden]{display:none!important}
+.btn{min-height:44px;padding:8px 16px;border:1px solid var(--line);border-radius:8px;background:var(--deck)}
+.btn.main{background:var(--ink);color:#17151c;border-color:var(--ink);font-weight:650}
+.btn.armed{background:var(--hot);border-color:var(--hot);color:#17151c}
+
+header{display:flex;align-items:flex-end;gap:12px;padding:10px 16px 0;border-bottom:1px solid var(--line)}
+#tabs{display:flex;gap:4px;overflow-x:auto;flex:1;scrollbar-width:none;padding:3px 3px 0}
+#tabs button{flex:none;max-width:220px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-height:46px;padding:8px 20px;border:1px solid var(--line);border-bottom:0;border-radius:12px 12px 0 0;background:none;color:var(--dim)}
+#tabs button[aria-selected=true]{background:var(--ink);color:#17151c;font-weight:650}
+#tabs .live::before{content:"";display:inline-block;width:9px;height:9px;border-radius:50%;background:var(--hot);margin-right:8px}
+#showName{flex:0 1 auto;max-width:30vw;margin-bottom:19px;color:var(--dim);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.lead{flex:1 1 auto!important;max-width:none!important;color:var(--ink)!important;font-size:20px;font-weight:650;margin-bottom:14px!important}
+.pick{display:flex;align-items:center;gap:10px;flex:0 1 auto}.pick span{color:var(--dim)}
+.pick select{min-height:44px;max-width:260px;font-size:16px;border:1px solid var(--line);border-radius:8px;background:var(--bg);padding:8px 12px}
+#tools hr{flex-basis:100%;border:0;margin:0}
+#unlock{position:fixed;left:50%;bottom:calc(20px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);z-index:8;min-height:60px;font-size:18px;background:var(--hot);border-color:var(--hot);width:max-content;max-width:calc(100vw - 32px);box-shadow:0 8px 30px #000a}
+#snd{max-width:260px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}#snd.off{border-color:var(--hot);color:var(--hot)}
+dialog code{user-select:all;overflow-wrap:anywhere;font-size:17px}dialog ol{margin:0 0 16px;padding-left:22px;color:var(--dim)}dialog p{margin:0 0 16px}
+#mode{flex:none;margin-bottom:8px}
+#tools{display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:12px 16px 0}
+#tools p{margin:0;color:var(--dim);font-size:14px;flex:1 1 220px}
+
+#stage{flex:1;display:flex;min-height:0}
+#stage[hidden]{display:none}
+#stage #tabs{flex:0 0 clamp(210px,27vw,340px);flex-direction:column;overflow:hidden auto;gap:2px;padding:10px;border-right:1px solid var(--line);counter-reset:part;scrollbar-width:thin}
+#stage #tabs>div{display:flex;flex:none;gap:4px}
+#stage #tabs [role=tab]{display:flex;flex:1;gap:10px;align-items:baseline;max-width:none;border:0;border-radius:8px;padding:12px;text-align:left;white-space:normal;color:var(--ink);font-size:17px;line-height:1.25}
+#stage #tabs [role=tab][aria-selected=true]{color:#17151c}
+#stage #tabs [role=tab]>span{flex:1;overflow-wrap:anywhere}
+#stage #tabs small{color:var(--dim);font-size:14px;flex:none}
+#stage #tabs [aria-selected=true] small{color:#5a5363}
+#stage #tabs .plus{flex:none;width:46px;min-height:46px;padding:0;border:1px dashed var(--line);border-radius:8px;font-size:22px;color:var(--ink)}
+.num{min-width:1.5em}
+textarea{width:100%;min-height:min(300px,40vh);font:inherit;font-size:16px;line-height:1.5;color:inherit;border:1px solid var(--line);border-radius:8px;background:var(--bg);padding:12px;resize:vertical}
+#rNote{color:var(--dim);white-space:pre-line;font-size:15px}
+#pads{flex:1;overflow-y:auto;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));grid-auto-rows:minmax(112px,1fr);gap:12px;padding:16px}
+.pad{position:relative;overflow:hidden;display:flex;flex-direction:column;justify-content:space-between;gap:6px;text-align:left;border:0;border-radius:12px;padding:14px;background:var(--c);color:#fff}
+.pad>*{position:relative}
+.pad b{font-size:clamp(16px,1.7vw,24px);line-height:1.15;font-weight:650;overflow-wrap:anywhere;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
+.pad span{display:flex;justify-content:space-between;align-items:baseline;gap:8px;font-size:15px}
+.pad i{position:absolute;inset:0;background:#fff;opacity:0;transform-origin:0 0;transform:scaleX(0)}
+.pad.on{background:color-mix(in srgb,var(--c) 45%,#fff);color:#17151c;box-shadow:0 0 0 4px #fff}
+.pad.on i{opacity:.6}
+.pad.on .time{font-size:clamp(20px,2.4vw,32px);font-weight:700;line-height:1}
+.pad.tapped{box-shadow:0 0 0 4px var(--hot)}
+.slot{border:1px dashed var(--line);border-radius:12px;background:none;color:var(--dim)}
+#empty{flex:1;display:grid;place-content:center;justify-items:center;text-align:center;gap:14px;padding:24px;overflow:auto}
+#empty h1{font-size:clamp(28px,4vw,42px);line-height:1.1;margin:0;font-weight:650}
+#empty p{margin:0;max-width:46ch;color:var(--dim)}
+#empty div{display:flex;flex-wrap:wrap;gap:10px;justify-content:center}
+
+#queue{display:flex;align-items:center;gap:12px;padding:8px 16px;background:var(--deck);border-top:1px solid var(--line)}
+#queue p{margin:0;flex:1;color:var(--dim)}
+#qList{display:flex;gap:8px;flex:1 1 0;margin:0;padding:2px;list-style:none;overflow-x:auto}
+#qList li{display:flex;align-items:center;flex:none;max-width:300px;min-height:44px;border-radius:8px;background:var(--c);color:#fff;padding:0 12px;gap:8px}
+#qList li:first-child{box-shadow:inset 0 0 0 2px #fff}
+#qList span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#qList button{flex:none;width:44px;height:44px;border:0;background:none;font-size:22px;line-height:1}
+#qList button:last-child{margin-right:-12px}
+#qNext,#qFade,#queue>b,#qAutoL{flex:none}
+#deck{background:var(--deck);border-top:1px solid var(--line);padding:12px 16px calc(14px + env(safe-area-inset-bottom,0px))}
+.row{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+#title{flex:1 1 160px;font-size:20px;font-weight:650;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#title small{font-size:14px;font-weight:400;color:var(--dim);margin-left:8px}
+#others{display:flex;gap:8px;flex-wrap:wrap}
+#others:empty{display:none}
+#others button{min-height:36px;padding:4px 12px;border:0;border-radius:18px;background:var(--c);color:#fff;font-size:14px}
+#wave{display:block;width:100%;height:clamp(84px,16vh,150px);margin:8px 0 4px;touch-action:manipulation;cursor:pointer}
+.times{display:flex;justify-content:space-between;align-items:baseline;gap:12px}
+.times span{color:var(--dim)}
+.times strong{font-size:clamp(20px,3vw,30px);line-height:1;color:var(--ink);font-weight:600}
+#left{font-size:clamp(34px,6vw,60px);font-weight:700}
+.soon #left{color:var(--hot)}
+
+#toast{position:fixed;left:50%;top:calc(8px + env(safe-area-inset-top,0px));width:max-content;pointer-events:none;transform:translateX(-50%);max-width:calc(100vw - 32px);display:flex;gap:14px;align-items:center;background:var(--ink);color:#17151c;border-radius:10px;padding:10px 16px;box-shadow:0 8px 30px #000a;z-index:9}
+#toast button{pointer-events:auto;border:0;background:none;font-weight:700;min-height:44px;text-decoration:underline}
+dialog{width:min(520px,calc(100vw - 24px));max-height:calc(100% - 24px);border:1px solid var(--line);border-radius:16px;background:var(--deck);color:var(--ink);padding:20px;overflow:auto}
+dialog::backdrop{background:#000a}
+dialog h2{margin:0 0 14px;font-size:22px}
+.f{display:block}.row.f,.opt.f{display:flex}
+.f{margin:0 0 16px;border:0;padding:0}
+.f>span,.f>legend{display:block;color:var(--dim);font-size:14px;margin-bottom:6px;padding:0}
+.f input[type=text],.f input[type=password],.f select{width:100%;min-height:44px;font-size:16px;border:1px solid var(--line);border-radius:8px;background:var(--bg);padding:8px 12px}
+.f input[type=range]{width:100%;height:44px;margin:0;accent-color:#fff}
+.opt{display:flex;gap:10px;align-items:center;min-height:44px}
+.opt input{width:22px;height:22px;accent-color:#fff;flex:none}
+.opt small{color:var(--dim);font-size:14px;display:block}
+#colors{display:flex;gap:8px;flex-wrap:wrap}
+#colors button{width:44px;height:44px;border-radius:50%;border:3px solid transparent;background:var(--c)}
+#colors button[aria-pressed=true]{border-color:#fff}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+@media(max-width:640px){#pads{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;padding:12px}header{padding-inline:12px}#deck{padding-inline:12px}.slot,#showName{display:none}#title{flex-basis:100%}#queue{flex-wrap:wrap;gap:8px;padding-inline:12px}#qList{order:5;flex-basis:100%}#queue>b{flex:1}#queue p{flex-basis:100%;order:6}}
+@media(max-height:560px){#pads{grid-auto-rows:minmax(84px,1fr);padding-block:10px}#wave{height:60px}#empty h1{font-size:24px}}
+</style>
+</head>
+<body>
+<header>
+  <div id="tabs" role="tablist" aria-label="Tabs"></div>
+  <div id="showName"></div>
+  <button id="mode" class="btn">Set up</button>
+</header>
+<div id="tools" hidden>
+  <label class="pick"><span>Show</span><select id="showSel"></select></label>
+  <button id="newShow" class="btn">New show</button>
+  <button id="renShow" class="btn">Edit show</button>
+  <button id="run" class="btn">Running order</button>
+  <button id="obs" class="btn">OBS stream</button>
+  <hr>
+  <button id="add" class="btn main">Add songs</button>
+  <button id="folder" class="btn">Music folder</button>
+  <button id="folder2" class="btn" hidden>Change folder</button>
+  <button id="addTab" class="btn">Add tab</button>
+  <button id="renTab" class="btn">Edit tab</button>
+  <button id="exp" class="btn">Save show file</button>
+  <button id="imp" class="btn">Open show file</button>
+  <p id="note"></p>
+</div>
+<div id="stage"><main id="pads"></main></div>
+<section id="empty" hidden>
+  <h1>Add your songs</h1>
+  <p>Pick several audio files at once, or open your music folder. Each song becomes a button. They are stored on this device, so they play without internet.</p>
+  <div><button id="add2" class="btn main">Add songs</button><button id="folder3" class="btn">Open music folder</button><button id="run2" class="btn">Paste running order</button><button id="demo" class="btn">Try demo sounds</button></div>
+</section>
+<section id="queue" aria-label="Queue" hidden>
+  <b>Queue</b>
+  <ol id="qList"></ol>
+  <p id="qHelp">Tap buttons to add them.</p>
+  <label class="opt" id="qAutoL"><input type="checkbox" id="qAuto">Start next by itself</label>
+  <button id="qNext" class="btn">Start next</button>
+  <button id="qFade" class="btn">Fade to next</button>
+</section>
+<section id="deck" aria-label="Current song">
+  <div class="row">
+    <div id="title"></div>
+    <div id="others"></div>
+    <button id="snd" class="btn" hidden></button>
+    <button id="qMode" class="btn" aria-pressed="false">Add to queue</button>
+    <button id="fade" class="btn">Fade out</button>
+    <button id="stopAll" class="btn">Stop all</button>
+  </div>
+  <canvas id="wave" role="img" aria-label="Waveform of the current song. Double tap to jump."></canvas>
+  <div class="times">
+    <span><strong id="pos">0:00</strong> of <span id="dur">0:00</span></span>
+    <span><strong id="left">0:00</strong> left</span>
+  </div>
+</section>
+<button id="unlock" class="btn main" hidden>Tap here to switch on the sound of this device</button>
+<div id="toast" role="status" hidden></div>
+<dialog id="padDlg" aria-labelledby="padH">
+  <h2 id="padH">Edit button</h2>
+  <label class="f"><span>Name</span><input type="text" id="pName" maxlength="80" autocomplete="off"></label>
+  <fieldset class="f"><legend>When it starts</legend>
+    <label class="opt"><input type="radio" name="kind" id="kSong" value="song"><span>Song<small>Stops the song that is playing before it</small></span></label>
+    <label class="opt"><input type="radio" name="kind" id="kSound" value="sound"><span>Sound<small>Plays on top of everything else</small></span></label>
+  </fieldset>
+  <fieldset class="f"><legend>Colour</legend><div id="colors"></div></fieldset>
+  <div class="two">
+    <label class="f"><span>Volume <output id="volOut"></output></span><input type="range" id="pVol" min="0" max="100"></label>
+    <label class="f"><span>When stopped</span><select id="pFade"><option value="0">Stop at once</option><option value="1">Fade 1 s</option><option value="3">Fade 3 s</option><option value="5">Fade 5 s</option><option value="10">Fade 10 s</option></select></label>
+  </div>
+  <label class="opt f"><input type="checkbox" id="pLoop">Repeat until stopped</label>
+  <label class="f"><span>Tab</span><select id="pTab"></select></label>
+  <div class="row f"><button class="btn" id="pPrev">Move back</button><button class="btn" id="pNext">Move forward</button><button class="btn" id="pListen">Listen</button></div>
+  <div class="row"><button class="btn" id="pRepl">Replace file</button><button class="btn" id="pDel">Delete</button><span style="flex:1"></span><button class="btn main" id="pDone">Done</button></div>
+</dialog>
+<dialog id="tabDlg" aria-labelledby="tabH">
+  <h2 id="tabH">Edit tab</h2>
+  <label class="f"><span>Name</span><input type="text" id="tName" maxlength="40" autocomplete="off"></label>
+  <div class="row f"><button class="btn" id="tPrev">Move left</button><button class="btn" id="tNext">Move right</button></div>
+  <div class="row"><button class="btn" id="tDel">Delete tab</button><span style="flex:1"></span><button class="btn main" id="tDone">Done</button></div>
+</dialog>
+<dialog id="showDlg" aria-labelledby="showH">
+  <h2 id="showH">Edit show</h2>
+  <label class="f"><span>Name</span><input type="text" id="sName" maxlength="60" autocomplete="off"></label>
+  <div class="row"><button class="btn" id="sDel">Delete show</button><span style="flex:1"></span><button class="btn main" id="sDone">Done</button></div>
+</dialog>
+<dialog id="runDlg" aria-labelledby="runH">
+  <h2 id="runH">Running order</h2>
+  <label class="f"><span>One line for each part of the show. Numbers and bullets are optional.</span><textarea id="rText" spellcheck="false" placeholder="1. Opening Speech&#10;2. First Dance - Waltz&#10;3. Sketch 1"></textarea></label>
+  <p id="rNote" role="status"></p>
+  <div class="row"><button class="btn" id="rCopy">Copy text</button><span style="flex:1"></span><button class="btn" id="rCancel">Cancel</button><button class="btn main" id="rBuild">Build show</button></div>
+</dialog>
+<dialog id="obsDlg" aria-labelledby="obsH">
+  <h2 id="obsH">Show the song in OBS</h2>
+  <ol><li>In OBS, open Tools, WebSocket Server Settings, and turn the server on.</li>
+  <li>Press Show Connect Info there and copy the password to here.</li>
+  <li>Add a Browser source, tick Local file and choose obs-overlay.html. Width 1200, height 240.</li></ol>
+  <label class="f"><span>OBS address</span><input type="text" id="oUrl" autocomplete="off" spellcheck="false"></label>
+  <label class="f"><span>OBS WebSocket password (kept in this browser only)</span><input type="password" id="oPass" autocomplete="off"></label>
+  <p id="oState" role="status"></p>
+  <div class="row"><button class="btn" id="oOff">Disconnect</button><span style="flex:1"></span><button class="btn" id="oDone">Close</button><button class="btn main" id="oOn">Connect</button></div>
+</dialog>
+<dialog id="sndDlg" aria-labelledby="sndH">
+  <h2 id="sndH">Sound comes from</h2>
+  <p>One device plays the sound. All others show the same and work as remotes.</p>
+  <div id="sndList" class="f"></div>
+  <p id="sndNote" role="status"></p>
+  <div class="row"><span style="flex:1"></span><button class="btn main" id="sndDone">Done</button></div>
+</dialog>
+<dialog id="obs2Dlg" aria-labelledby="obs2H">
+  <h2 id="obs2H">Show the song in OBS</h2>
+  <ol><li>Add a Browser source in OBS and leave Local file unticked.</li>
+  <li>Enter this address as URL. Width 1200, height 240.</li></ol>
+  <p><code id="oLink"></code></p>
+  <p>If OBS runs on another computer, the address must contain the network address of the server, not 127.0.0.1.</p>
+  <div class="row"><span style="flex:1"></span><button class="btn main" id="o2Done">Done</button></div>
+</dialog>
+<input type="file" id="files" multiple hidden accept="audio/*,.mp3,.wav,.m4a,.aac,.ogg,.opus,.flac,.aif,.aiff">
+<input type="file" id="dir" webkitdirectory multiple hidden>
+<input type="file" id="showFile" hidden>
+<script>
+{
+'use strict';
+const $=id=>document.getElementById(id);
+const COLORS=['#a3324a','#a8501c','#7a6a12','#2f7247','#1c6f7a','#2f5fb3','#6a4bb8','#9a3a8f'];
+const TAP=500, FADE=4, SOON=15, BARS=600;
+const framed=self!==top;
+const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,10);
+const fmt=s=>{s=Math.max(0,s|0);const h=s/3600|0,m=(s%3600)/60|0,x=String(s%60).padStart(2,'0');return h?`${h}:${String(m).padStart(2,'0')}:${x}`:`${m}:${x}`};
+const up=s=>fmt(Math.ceil(s-0.02));
+
+/* ---------- storage: everything stays on this device ---------- */
+let db=null, canSave=true;
+const mem=new Map();           // used only if the browser refuses storage
+const openDb=()=>new Promise((ok,no)=>{const r=indexedDB.open('show-player',1);
+  r.onupgradeneeded=()=>{r.result.createObjectStore('files');r.result.createObjectStore('kv')};
+  r.onsuccess=()=>ok(r.result);r.onerror=()=>no(r.error)});
+const tx=(store,mode,f)=>new Promise((ok,no)=>{const t=db.transaction(store,mode),q=f(t.objectStore(store));
+  t.oncomplete=()=>ok(q.result);t.onerror=t.onabort=()=>no(t.error||q.error)});
+const putFile=async(id,b)=>{if(db)await tx('files','readwrite',s=>s.put(b,id));else mem.set(id,b)};
+const getFile=async id=>mem.has(id)?mem.get(id):db?tx('files','readonly',s=>s.get(id)):mem.get(id);
+const delFile=id=>{mem.delete(id);if(db)tx('files','readwrite',s=>s.delete(id)).catch(()=>{})};
+const newShow=(name,dir=null)=>({id:uid(),name,dir,tabs:[{id:uid(),name:'Tab 1',pads:[]}],hidden:[],edited:0});
+// dir: '' = the music folder itself, 'X' = the folder X inside it, null = no folder yet
+let show=newShow('My show',''), lib={cur:show.id,shows:[show]}, tab=0, setup=false, view=null;
+const persist=()=>{if(db&&canSave)tx('kv','readwrite',s=>s.put(lib,'lib')).catch(()=>toast('The last change could not be saved. The device storage may be full.'))};
+let skew=0;                    // difference to the server's clock
+const clock=()=>Date.now()+skew, stamp=S=>{S.edited=Math.max(clock(),(S.edited||0)+1)};
+const save=()=>{stamp(show);persist();writeSettings()};
+const padsOf=S=>S.tabs.flatMap(t=>t.pads), allPads=()=>padsOf(show);
+const find=id=>allPads().find(p=>p.id===id);
+
+/* ---------- playback ---------- */
+let ctx=null;
+const P=new Map();             // pad id -> {el,gain,url,state,timer,cue}
+const live=id=>{const r=P.get(id);return !!r&&r.state!=='idle'};
+const wakeAudio=()=>{
+  try{if(navigator.audioSession)navigator.audioSession.type='playback'}catch{}
+  if(!ctx)ctx=new (self.AudioContext||self.webkitAudioContext)();
+  if(ctx.state!=='running')ctx.resume().catch(()=>{});
+};
+const wire=(r,pad)=>{r.el.onended=()=>ended(pad.id);
+  r.el.onerror=()=>{if(r.state!=='idle'){finish(pad.id);tell(`“${pad.name}” stopped because ${r.stream?'the server did not send it':'the file could not be read'}.`)}}};
+/* iPhones and iPads let an audio element start from a remote only if a tap started that element before.
+   So taps prepare two spare elements, and a refused song moves into one of them. */
+const spares=[], apple=/Apple/.test(navigator.vendor||'');
+const SILENCE='data:audio/wav;base64,UklGRiwAAABXQVZFZm10IBAAAAABAAEAQB8AAIA+AAACABAAZGF0YQgAAAAAAAAAAAAAAA==';
+addEventListener('pointerup',()=>{if(!apple||!server||!mine||spares.length>1)return;const e=new Audio(SILENCE);e.play().then(()=>spares.push(e),()=>{})},true);
+function swap(r,pad){const e=spares.shift(),t=r.el.currentTime;r.el.onended=r.el.onerror=null;e.src=r.url;e.loop=r.el.loop;if(t>0)e.currentTime=t;r.el=e;wire(r,pad);ctx.createMediaElementSource(e).connect(r.gain)}
+const loading=new Map();
+function player(pad){
+  const had=P.get(pad.id);if(had&&!(had.stream&&pad.file&&had.state==='idle'))return had;
+  if(had)release(pad.id);
+  if(loading.has(pad.id))return loading.get(pad.id);
+  const job=(async()=>{
+    const blob=pad.file&&await getFile(pad.file).catch(()=>null),stream=!blob&&server&&!!pad.src;
+    if(!blob&&!stream)throw Error('missing');
+    if(stream&&pad.file)pad.file=null;                 // the browser threw the stored copy away
+    const el=new Audio(),url=stream?enc(rel(show,pad.src)):URL.createObjectURL(blob);
+    el.preload='auto';el.src=url;
+    const r={el,url,stream,file:pad.file,gain:null,state:'idle',timer:0,cue:0};
+    P.set(pad.id,r);wire(r,pad);return r;
+  })().finally(()=>loading.delete(pad.id));
+  loading.set(pad.id,job);return job;
+}
+function release(id){const r=P.get(id);if(!r)return;if(r.virtual){P.delete(id);return}clearTimeout(r.timer);r.state='idle';r.el.onended=r.el.onerror=null;r.el.pause();r.el.removeAttribute('src');r.el.load();if(r.gain)r.gain.disconnect();URL.revokeObjectURL(r.url);P.delete(id)}
+const purge=id=>{if(find(id)?.gone){for(const t of show.tabs)t.pads=t.pads.filter(p=>p.id!==id);release(id)}};      // deleted elsewhere while it played
+function finish(id){const r=P.get(id);if(!r)return;clearTimeout(r.timer);r.state='idle';r.cue=0;r.el.pause();try{r.el.currentTime=0}catch{}
+  purge(id);
+  if(view===id){const o=allPads().filter(p=>live(p.id)).sort((a,b)=>(b.kind==='song')-(a.kind==='song'))[0];if(o)view=o.id}
+  render()}
+async function start(pad,fromQueue,cross=0){
+  wakeAudio();
+  let r;try{r=await player(pad)}catch{tell(`${server?`“${pad.name}” is still on its way to the server. Try again in a moment.`:`The file for “${pad.name}” is missing on this device. Use Set up to replace it.`}`);return false}
+  if(!r.gain){r.gain=ctx.createGain();ctx.createMediaElementSource(r.el).connect(r.gain).connect(ctx.destination)}
+  clearTimeout(r.timer);
+  const g=r.gain.gain;g.cancelScheduledValues(0);const vol=pad.vol/100,t0=ctx.currentTime;
+  if(cross){g.setValueAtTime(0,t0);g.linearRampToValueAtTime(vol*.71,t0+cross/2);g.linearRampToValueAtTime(vol,t0+cross)}else g.setValueAtTime(vol,t0);
+  r.el.loop=!!pad.loop;r.el.muted=false;r.primed=true;r.fromQueue=!!fromQueue;
+  if(Math.abs(r.el.currentTime-r.cue)>.01)r.el.currentTime=r.cue;
+  r.state='playing';
+  try{await r.el.play().catch(e=>{if(e.name!=='NotAllowedError'||!spares.length)throw e;swap(r,pad);return r.el.play()})}
+  catch(e){if(e.name==='AbortError')return;finish(pad.id);tell(`“${pad.name}” could not start. Double tap it again.`);return false}
+  r.cue=0;
+  if(queue()[0]===pad){show.queue.splice(show.queue.findIndex(e=>e.id===pad.id),1);save();preload()}
+  if(pad.kind==='song'||cross)for(const o of allPads()){const x=P.get(o.id);if(o!==pad&&x?.state==='playing'&&(o.kind==='song'||cross&&x.fromQueue))stop(o,cross||o.fade)}
+  const v=view&&find(view);
+  if(pad.kind==='song'||!v||!(v.kind==='song'&&live(v.id)))view=pad.id;
+  render();prime();return true;
+}
+/* ---------- queue: buttons that wait for their turn ---------- */
+let queueing=false;
+const queue=()=>(show.queue||[]).map(e=>find(e.id)).filter(Boolean);
+function ended(id){                                // the song reached its end; a stop or a fade never comes here with state 'playing'
+  const r=P.get(id),p=find(id),go=r?.state==='playing'&&p&&(p.kind==='song'||r.fromQueue);
+  finish(id);
+  if(go&&show.auto!==false&&!allPads().some(o=>o.kind==='song'&&live(o.id)))next();
+}
+async function next(fade){
+  const cross=fade&&allPads().some(o=>P.get(o.id)?.state==='playing'&&(o.kind==='song'||P.get(o.id).fromQueue))?FADE:0;   // nothing to fade from: just start
+  for(let q;(q=queue()).length;){
+    if(await start(q[0],true,P.get(q[0].id)?.state==='playing'?0:cross)!==false)return;
+    const i=show.queue.findIndex(e=>e.id===q[0].id);if(i>=0)show.queue.splice(i,1);   // a broken file must not block the rest
+    save();render();
+  }
+}
+/* Safari only lets a sound start by itself if a tap touched it before */
+function prime(){if(remote())return;for(const p of queue()){const r=P.get(p.id);if(!r||r.primed||r.state!=='idle')continue;
+  r.primed=true;r.el.muted=true;r.el.play().then(()=>{if(r.state==='idle'){r.el.pause();r.el.currentTime=0;r.el.muted=false}},()=>{r.primed=false;r.el.muted=false})}}
+let addT=0,addId=null;
+function enqueue(p){
+  const now=performance.now();if(addId===p.id&&now-addT<450)return;   // a double tap adds once
+  addId=p.id;addT=now;if(!remote())wakeAudio();(show.queue||=[]).push({q:uid(),id:p.id});save();render();
+  $('qList').lastChild?.scrollIntoView({block:'nearest',inline:'nearest'});
+  if(remote())return;if(P.has(p.id))prime();else player(p).then(prime,()=>{});
+}
+function drawQueue(){
+  const q=queue();
+  $('queue').hidden=!q.length&&!queueing;$('qHelp').hidden=!!q.length;$('qList').hidden=!q.length;
+  $('qAutoL').hidden=!queueing;$('qAuto').checked=show.auto!==false;$('qNext').hidden=$('qFade').hidden=!q.length;
+  $('qMode').hidden=setup;$('qMode').classList.toggle('main',queueing);$('qMode').setAttribute('aria-pressed',queueing);
+  $('qMode').textContent=queueing?'Done adding':'Add to queue';
+  $('qList').replaceChildren(...q.map((p,i)=>{
+    const li=make('li');li.style.setProperty('--c',COLORS[p.color]);li.append(make('span','',`${i+1}. ${p.name}`),make('small','',up(p.dur)));
+    if(queueing){const at=[...show.queue.keys()].filter(k=>find(show.queue[k].id)),b=(t,l,f)=>{const x=make('button','',t);x.setAttribute('aria-label',`${l} ${p.name}`);x.onclick=()=>{f();save();render();preload()};li.append(x)};
+      if(i)b('‹','Move earlier:',()=>{const a=show.queue;[a[at[i-1]],a[at[i]]]=[a[at[i]],a[at[i-1]]]});
+      b('×','Remove from queue:',()=>show.queue.splice(at[i],1))}
+    return li}));
+}
+$('qMode').onclick=()=>{queueing=!queueing;render()};
+$('qAuto').onchange=()=>{show.auto=$('qAuto').checked;save()};
+$('qNext').onclick=()=>twice('qNext',null,()=>act({do:'next'}));
+$('qFade').onclick=()=>twice('qFade',null,()=>act({do:'next',fade:true}));
+function stop(pad,secs=pad.fade){
+  const r=P.get(pad.id);if(!r||r.state==='idle')return;
+  if(r.state==='fading')secs=0;                 // a second stop during a fade cuts it
+  clearTimeout(r.timer);
+  const g=r.gain.gain,now=ctx.currentTime,v=g.value,d=Math.max(secs,.03);
+  g.cancelScheduledValues(0);g.setValueAtTime(v,now);if(d>.5)g.linearRampToValueAtTime(v*.71,now+d/2);g.linearRampToValueAtTime(0,now+d);
+  r.state='fading';r.timer=setTimeout(()=>finish(pad.id),d*1000+20);
+  render();
+}
+const toggle=pad=>act({do:live(pad.id)?'stop':'start'},pad);
+const timeOf=pad=>{const r=P.get(pad.id);return !r?0:r.state==='idle'?r.cue:Math.min(r.el.currentTime,pad.dur)};
+
+/* ---------- double tap: one tap never changes the sound ---------- */
+let armed=null, armT=0, calm=0, calmKey=null;
+function twice(key,el,act,single){
+  const now=performance.now();
+  if(now<calm&&key===calmKey)return;             // ignore a nervous third or fourth tap
+  if(!remote())wakeAudio();keepAwake();
+  if(armed===key&&now-armT<TAP){armed=null;calm=now+450;calmKey=key;mark();act();return}
+  armed=key;armT=now;if(single)single();mark();
+  setTimeout(()=>{if(armed===key&&performance.now()-armT>=TAP-20){armed=null;mark()}},TAP);
+}
+function mark(){
+  for(const b of document.querySelectorAll('.pad')){const on=armed===b.dataset.id;b.classList.toggle('tapped',on);
+    const p=find(b.dataset.id);if(p)b.querySelector('.hint').textContent=on?(live(p.id)?'Tap again to stop':'Tap again to start'):hint(p)}
+  for(const [id,t] of [['qNext','Start next'],['qFade','Fade to next'],['fade','Fade out'],['stopAll','Stop all']]){$(id).classList.toggle('armed',armed===id);$(id).textContent=armed===id?'Tap again':t}
+}
+const hint=p=>{if(p.gone)return 'Deleted';if(pend.id===p.id&&!live(p.id))return 'Starting…';const r=P.get(p.id),q=queue().indexOf(p);if(q>=0&&!live(p.id))return `Queue ${q+1}`;if(queueing&&!live(p.id))return 'Tap to add';return r&&r.state==='fading'?'Fading out':p.loop?'Repeats':p.kind==='sound'?'Sound':''};
+function tapPad(p){
+  if(setup)return editPad(p.id);
+  if(queueing)return enqueue(p);
+  twice(p.id,null,()=>toggle(p),()=>{if(live(p.id)||!allPads().some(o=>live(o.id))){view=p.id;drawDeck()}});
+}
+
+/* ---------- drawing ---------- */
+const make=(tag,cls,text)=>{const e=document.createElement(tag);if(cls)e.className=cls;if(text!=null)e.textContent=text;return e};
+let shown=null;
+const wide=matchMedia('(min-width:760px)');wide.onchange=()=>render();
+function render(){
+  const T=show.tabs[tab]||show.tabs[tab=0], focus=document.activeElement?.dataset?.id;
+  const side=!!show.order&&wide.matches,home=side?$('stage'):document.querySelector('header');
+  if($('tabs').parentNode!==home)home.prepend($('tabs'));
+  $('showName').className=side?'lead':'';$('addTab').textContent=show.order?'Add part':'Add tab';$('renTab').textContent=show.order?'Edit part':'Edit tab';$('tabH').textContent=$('renTab').textContent;$('tDel').textContent=show.order?'Delete part':'Delete tab';
+  $('tabs').replaceChildren(...show.tabs.map((t,i)=>{const b=make('button',t.pads.some(p=>live(p.id))?'live':'',t.name);
+    b.setAttribute('role','tab');b.setAttribute('aria-selected',i===tab);b.onclick=()=>{tab=i;if(t.pads.length&&!allPads().some(p=>live(p.id)))view=null;render();preload()};
+    if(!side)return b;
+    const n=t.pads.length,row=make('div');b.replaceChildren(make('span','num',i+1+'.'),make('span','',t.name),make('small','',n?up(t.pads.reduce((a,p)=>a+p.dur,0)):setup?'no song':''));
+    b.firstChild.style.flex='none';row.append(b);
+    if(setup){const a=make('button','plus','+');a.setAttribute('aria-label',`Add songs to ${t.name}`);a.onclick=()=>{tab=i;render();pick()};row.append(a)}
+    return row}));
+  const none=!allPads().length&&!show.order;
+  $('empty').hidden=!none;$('stage').hidden=none;$('tabs').setAttribute('aria-orientation',side?'vertical':'horizontal');$('deck').hidden=none;if(none)$('queue').hidden=true;
+  $('tools').hidden=!setup;
+  if(setup)queueing=false;
+  $('showName').textContent=lib.shows.length>1||side?show.name:'';
+  $('showSel').replaceChildren(...lib.shows.map(s=>{const o=make('option','',s.name);o.value=s.id;return o}));$('showSel').value=show.id;
+  $('mode').textContent=setup?'Done':'Set up';$('mode').className='btn'+(setup?' main':'');
+  $('folder').textContent=server?'Update from server':dirH?'Update from music folder':'Music folder';$('folder2').hidden=!dirH||server;
+  $('add').className='btn'+(none?'':' main');
+  if(none)return sendObs();
+  const cells=T.pads.map(p=>{
+    const b=make('button','pad'+(live(p.id)?' on':''));b.dataset.id=p.id;b.style.setProperty('--c',COLORS[p.color]);
+    const s=make('span');s.append(make('span','hint',hint(p)),make('span','time',up(p.dur)));
+    b.append(make('i'),make('b','',p.name),s);b.onclick=()=>tapPad(p);return b});
+  if(setup){const b=make('button','slot','Add songs');b.style.display='block';b.onclick=()=>pick();cells.push(b)}
+  while(cells.length<8)cells.push(make('div','slot'));
+  $('pads').replaceChildren(...cells);
+  if(shown!==T.id){shown=T.id;$('tabs').children[tab].scrollIntoView({block:'nearest',inline:'nearest'})}
+  if(focus)document.querySelector(`.pad[data-id="${focus}"]`)?.focus({preventScroll:true});
+  drawQueue();mark();drawDeck();drawSound();sendObs();
+}
+const cv=$('wave');
+function drawDeck(){
+  let p=view&&find(view);
+  if(!p){p=show.tabs[tab].pads[0]||allPads()[0];view=p?p.id:null}
+  $('deck').hidden=!p;if(!p)return;
+  const t=timeOf(p),on=live(p.id),st=P.get(p.id)?.state;
+  const status=st==='fading'?'Fading out':on?'Playing':t>0?`Starts at ${fmt(t)}`:'Ready';
+  if($('title').dataset.k!==p.name+status){$('title').dataset.k=p.name+status;$('title').replaceChildren(p.name,make('small','',status))}
+  $('pos').textContent=fmt(t);$('dur').textContent=up(p.dur);$('left').textContent=up(p.dur-t);
+  $('deck').classList.toggle('soon',on&&!p.loop&&p.dur-t<=SOON&&p.dur>SOON);
+  const rest=allPads().filter(o=>o.id!==p.id&&live(o.id)),key=rest.map(o=>o.id).join();
+  if($('others').dataset.k!==key){$('others').dataset.k=key;$('others').replaceChildren(...rest.map(o=>{const b=make('button');b.dataset.o=o.id;b.style.setProperty('--c',COLORS[o.color]);b.onclick=()=>{view=o.id;drawDeck()};return b}))}
+  for(const b of $('others').children){const o=find(b.dataset.o);if(o)b.textContent=`${o.name}  ${up(o.dur-timeOf(o))}`}
+  for(const b of document.querySelectorAll('.pad.on')){const o=find(b.dataset.id);if(!o)continue;const x=timeOf(o);
+    b.querySelector('.time').textContent=up(o.dur-x);b.querySelector('i').style.transform=`scaleX(${o.dur?x/o.dur:0})`}
+  drawWave(p,t);
+}
+function drawWave(p,t){
+  const d=Math.min(devicePixelRatio||1,2),W=cv.clientWidth,H=cv.clientHeight;if(!W)return;
+  if(cv.width!==Math.round(W*d)||cv.height!==Math.round(H*d)){cv.width=Math.round(W*d);cv.height=Math.round(H*d)}
+  const c=cv.getContext('2d');c.setTransform(d,0,0,d,0,0);c.clearRect(0,0,W,H);
+  const h=H-20,mid=h/2,n=Math.min(BARS,W/3|0),x=p.dur?t/p.dur*W:0,w=W/n;
+  for(let i=0;i<n;i++){let a=0;
+    if(p.peaks){const lo=i*BARS/n|0,hi=Math.max(lo+1,(i+1)*BARS/n|0);for(let k=lo;k<hi;k++)if(p.peaks[k]>a)a=p.peaks[k]}
+    const y=Math.max(1,a/255*(mid-2));c.fillStyle=i*w<x?'#766d84':'#f6f3f8';c.fillRect(i*w,mid-y,Math.max(1,w-1),y*2)}
+  const step=[1,2,5,10,15,30,60,120,300,600,1200].find(s=>s/p.dur*W>=64)||1800;
+  c.font='13px system-ui,sans-serif';c.fillStyle='#b3abbe';c.textBaseline='bottom';
+  for(let s=0;s<p.dur;s+=step){const q=s/p.dur*W;if(q>W-36)break;c.fillRect(q,h,1,5);c.fillText(fmt(s),q+4,H)}
+  c.fillStyle='#ff6f5e';const q=Math.min(W-3,Math.max(0,x-1.5));c.fillRect(q,0,3,h);c.fillRect(Math.max(0,q-5),0,13,4);c.fillRect(Math.max(0,q-5),h-4,13,4);
+}
+(function loop(){if(allPads().some(p=>live(p.id)))drawDeck();requestAnimationFrame(loop)})();
+const ro=new ResizeObserver(()=>{if(allPads().length)drawDeck()});ro.observe(cv);
+cv.onclick=e=>{const p=find(view);if(!p)return;const at=e.offsetX/cv.clientWidth*p.dur;
+  twice('wave',cv,()=>act({do:'seek',t:at},p))};
+$('fade').onclick=()=>twice('fade',null,()=>act({do:'fade'}));
+$('stopAll').onclick=()=>twice('stopAll',null,()=>act({do:'stopall'}));
+function preload(){
+  if(remote())return;
+  const near=new Set([...show.tabs[tab].pads,...queue()].map(p=>p.id));
+  for(const id of [...P.keys()])if(!near.has(id)&&!live(id)&&id!==view)release(id);
+  for(const p of new Set([...show.tabs[tab].pads,...queue()]))if(p.file)Promise.resolve(player(p)).catch(()=>{});
+}
+
+/* ---------- adding files ---------- */
+const probe=blob=>new Promise(ok=>{const a=new Audio(),u=URL.createObjectURL(blob);let t;const end=v=>{clearTimeout(t);a.onloadedmetadata=a.onerror=null;a.removeAttribute('src');URL.revokeObjectURL(u);ok(v)};
+  t=setTimeout(()=>end(null),8000);a.preload='metadata';a.onloadedmetadata=()=>end(a.duration);a.onerror=()=>end(null);a.src=u});
+async function analyse(blob){
+  const len=await probe(blob);
+  if(len===null)return null;
+  if(isFinite(len)&&len>5400)return{dur:len,peaks:null};       // very long: plays, but no picture
+  try{
+    const O=self.OfflineAudioContext||self.webkitOfflineAudioContext;let o;
+    try{o=new O(1,1,isFinite(len)&&len<1200?16000:8000)}catch{o=new O(1,1,44100)}
+    const buf=await o.decodeAudioData(await blob.arrayBuffer());
+    const peaks=new Array(BARS).fill(0),n=buf.length;let top=0;
+    for(let ch=0;ch<Math.min(2,buf.numberOfChannels);ch++){const d=buf.getChannelData(ch);
+      for(let i=0;i<BARS;i++){const b=Math.max((i*n/BARS|0)+1,(i+1)*n/BARS|0);let m=peaks[i];for(let k=i*n/BARS|0;k<b&&k<n;k++){const v=d[k]<0?-d[k]:d[k];if(v>m)m=v}peaks[i]=m;if(m>top)top=m}}
+    return{dur:buf.duration,peaks:peaks.map(v=>top?Math.round(v/top*255):0)};
+  }catch{return isFinite(len)?{dur:len,peaks:null}:null}
+}
+const fresh=(name,info,n)=>({name:name.replace(/\.[^.]+$/,'').replace(/_/g,' ').slice(0,80),kind:info.dur>=30?'song':'sound',color:n%COLORS.length,vol:100,fade:0,loop:false,...info});
+let busy=false, replacing=null;
+const pick=id=>{replacing=id||null;$('files').multiple=!id;$('files').value='';$('files').click()};
+$('files').onchange=()=>addFiles([...$('files').files],replacing);
+const looksAudio=f=>/^audio\//.test(f.type)||/\.(mp3|wav|m4a|aac|ogg|oga|opus|flac|aiff?|mp4|webm)$/i.test(f.name);
+async function addFiles(list,replace){
+  if(!list.length)return;
+  if(busy)return toast('Still reading the last files. Try again in a moment.');
+  busy=true;navigator.storage?.persist?.().catch(()=>{});
+  const T=show.tabs[tab],bad=[];let added=0,full=false;
+  for(const [i,f] of list.entries()){
+    toast(`Reading ${i+1} of ${list.length}: ${f.name}`,null,true);
+    if(!looksAudio(f)){bad.push(f.name);continue}
+    let blob,info;
+    try{blob=new Blob([await f.arrayBuffer()],{type:f.type||'audio/mpeg'});info=await analyse(blob)}catch{}
+    if(!info||!(info.dur>0)){bad.push(f.name);continue}
+    const file=uid();
+    try{await putFile(file,blob)}catch{if(!server){full=true;break}mem.set(file,blob)}      // enough until it is on the server
+    if(replace){const p=find(replace);if(p){release(p.id);const old=p.file;if(p.src){hide(p.src);p.src=null}Object.assign(p,info,{file,fname:f.name});save();delFile(old)}else delFile(file)}
+    else{const n=allPads().length;(show.tabs.includes(T)?T:show.tabs[tab]||show.tabs[0]).pads.push({...fresh(f.name,info,n),id:uid(),file,fname:f.name})}
+    added++;save();render();
+  }
+  await pushPads(show);
+  busy=false;preload();render();
+  if(full)toast(`This device has no room left. ${added} of ${list.length} files were added.`);
+  else if(bad.length)toast(`This browser cannot play: ${bad.join(', ')}. Convert to MP3 or WAV and add again.`);
+  else toast(replace?'File replaced.':added===1?'1 song added.':`${added} songs added.`);
+}
+$('add').onclick=$('add2').onclick=()=>pick();
+addEventListener('dragover',e=>e.preventDefault());
+addEventListener('drop',e=>{e.preventDefault();const l=[...e.dataTransfer.files];
+  if(l.length===1&&/\.show$/i.test(l[0].name))openShow(l[0]);else{const b=e.target.closest?.('#tabs [role=tab]'),i=b?[...document.querySelectorAll('#tabs [role=tab]')].indexOf(b):-1;if(i>=0){tab=i;render()}addFiles(l)}});
+
+/* demo sounds, made here so nothing is downloaded */
+function wav(secs,f){const R=22050,n=secs*R|0,v=new DataView(new ArrayBuffer(44+n*2)),s=(o,t)=>[...t].forEach((c,i)=>v.setUint8(o+i,c.charCodeAt(0)));
+  s(0,'RIFF');v.setUint32(4,36+n*2,true);s(8,'WAVEfmt ');v.setUint32(16,16,true);v.setUint16(20,1,true);v.setUint16(22,1,true);v.setUint32(24,R,true);v.setUint32(28,R*2,true);v.setUint16(32,2,true);v.setUint16(34,16,true);s(36,'data');v.setUint32(40,n*2,true);
+  for(let i=0;i<n;i++)v.setInt16(44+i*2,Math.max(-1,Math.min(1,f(i/R)))*32000,true);return v.buffer}
+$('demo').onclick=()=>{
+  const S=x=>Math.sin(6.28318*x),roots=[220,174.61,261.63,196],mel=[1,1.5,2,1.5,2.5,2,1.5,1.25];let lp=0;
+  const song=(speed,secs)=>wav(secs,t=>{const b=t*speed,bar=(b/8|0)%4,r=roots[bar],k=b%1,level=Math.min(1,t/4,(secs-t)/5)*(.55+.45*S(t/23)**2);
+    return level*(.3*Math.exp(-3*k)*S(r*mel[(b|0)%8]*2*t)+.12*(S(r*t)+S(r*1.5*t))+(b/8>4?.35*Math.exp(-14*k)*S(55*t):0))});
+  addFiles([new File([song(4,95)],'Demo dance.wav',{type:'audio/wav'}),new File([song(2,60)],'Demo scene music.wav',{type:'audio/wav'}),
+    new File([wav(4,t=>.5*Math.exp(-1.4*t)*(S(880*t)+.6*S(2217*t)+.3*S(3520*t)))],'Bell.wav',{type:'audio/wav'}),
+    new File([wav(7,t=>{lp+=.03*(Math.random()*2-1-lp);return 4*lp*Math.min(1,t*6)*Math.exp(-.6*t)*(1+.5*S(t*1.7))})],'Thunder.wav',{type:'audio/wav'})]);
+};
+
+/* ---------- music folder: a real folder on disk, copied together with the player ----------
+   Songs are copied from the folder into this browser, so they play without asking again.
+   show-settings.json in the folder in each show's folder keeps tabs, names, colours and order. */
+const SETTINGS='show-settings.json';
+let dirH=null;                 // Chrome and Edge remember the folder; other browsers ask each time
+const num=(v,lo,hi,d)=>Number.isFinite(+v)?Math.min(hi,Math.max(lo,+v)):d;
+const clean=p=>({name:String(p.name??'Untitled').slice(0,80),kind:p.kind==='sound'?'sound':'song',color:num(p.color,0,COLORS.length-1,0)|0,vol:num(p.vol,0,100,100),fade:num(p.fade,0,10,0),loop:!!p.loop,dur:num(p.dur,0,1e6,0),
+  peaks:Array.isArray(p.peaks)&&p.peaks.length===BARS?p.peaks.map(v=>num(v,0,255,0)):null});
+const hide=src=>{if(src&&!show.hidden.includes(src))show.hidden.push(src)};
+const unhide=(src,S=show)=>{S.hidden=S.hidden.filter(h=>h!==src)};
+/* ---------- shared shows: every device keeps a copy, the server holds the common one ----------
+   A device remembers the common state it saw last (base). To save, it compares base, its own state and
+   the server's state, and combines them field by field. The server refuses a save that is based on an
+   older state, so a device that slept or was offline can never overwrite what others changed. */
+let server=false, down=false;
+const serverNote='Shows and songs are the same on every device.';
+const enc=q=>'music/'+q.split('/').map(encodeURIComponent).join('/');
+const same=(a,b)=>JSON.stringify(a)===JSON.stringify(b);
+const rel=(S,src)=>(S.dir?S.dir+'/':'')+src;
+const SHOW=['id','name','removed','order','auto'], PAD=['tab','name','kind','color','vol','fade','loop','dur','peaks','fsize','found'];
+
+/* a show as plain data, without anything that belongs to this device alone */
+function docOf(S){
+  const src=id=>padsOf(S).find(p=>p.id===id&&p.src&&!p.gone)?.src;
+  return{id:S.id,name:S.name,removed:!!S.removed,order:!!S.order,auto:S.auto!==false,hidden:[...new Set(S.hidden)].sort(),
+    queue:(S.queue||[]).map(e=>({q:e.q,src:src(e.id)})).filter(e=>e.src),tabs:S.tabs.map(t=>({id:t.id,name:t.name})),
+    pads:S.tabs.flatMap(t=>t.pads.filter(p=>p.src&&!p.gone).map(p=>({src:p.src,tab:t.id,...clean(p),fsize:p.fsize||0,found:!!p.found})))}}
+const write=(d,edited)=>JSON.stringify({id:d.id,name:d.name,edited,removed:d.removed,order:d.order,auto:d.auto,hidden:d.hidden,queue:d.queue,
+  tabs:d.tabs.map(t=>({...t,pads:d.pads.filter(p=>p.tab===t.id).map(({tab,...p})=>p)}))});
+function read(j,dir){
+  const ids=new Set(),srcs=new Set(),tabs=[],pads=[];
+  for(const t of j.tabs){let id=String(t.id||'n:'+t.name).slice(0,100);while(ids.has(id))id+='+';ids.add(id);tabs.push({id,name:String(t.name).slice(0,80)});
+    for(const p of t.pads)if(typeof p.src==='string'&&!srcs.has(p.src)){srcs.add(p.src);pads.push({src:p.src,tab:id,...clean(p),fsize:num(p.fsize,0,2**40,0),found:!!p.found})}}
+  if(!tabs.length)tabs.push({id:'n:Tab 1',name:'Tab 1'});
+  return{id:String(j.id||'n:'+dir).slice(0,100),name:String(j.name||dir||'My show').slice(0,60),removed:!!j.removed,order:!!j.order,auto:j.auto!==false,
+    hidden:[...new Set((j.hidden||[]).map(String))].filter(h=>!srcs.has(h)).sort(),
+    queue:(j.queue||[]).filter(e=>e&&srcs.has(e.src)).map(e=>({q:String(e.q),src:e.src})),tabs,pads};
+}
+/* order and membership of a list after two sides changed it */
+function mergeKeys(B,M,T){
+  const b=new Set(B),m=new Set(M),t=new Set(T),keep=k=>m.has(k)?t.has(k)||!b.has(k):t.has(k)&&!b.has(k);
+  const both=k=>b.has(k)&&m.has(k)&&t.has(k),moved=!same(M.filter(both),B.filter(both)),[main,other]=moved?[M,T]:[T,M];
+  const out=main.filter(keep);
+  other.forEach((k,i)=>{if(!keep(k)||out.includes(k))return;let j=i-1;while(j>=0&&!out.includes(other[j]))j--;out.splice(j<0?0:out.indexOf(other[j])+1,0,k)});
+  return out;
+}
+function merge3(B,M,T){
+  B||={hidden:[],queue:[],tabs:[],pads:[]};
+  const pick=(k,b,m,t)=>b&&!same(m[k],b[k])?m[k]:t[k];
+  const list=(name,key,fields)=>{const at=(d,k)=>d[name].find(x=>x[key]===k);
+    return mergeKeys(...[B,M,T].map(d=>d[name].map(x=>x[key]))).map(k=>{const b=at(B,k),m=at(M,k),t=at(T,k);
+      if(!m||!t)return m||t;
+      if(!b)return t.found&&!m.found?m:t;                    // added on both sides: the one placed by a person counts
+      const o={...t};for(const f of fields)o[f]=pick(f,b,m,t);return o})};
+  const d={};for(const k of SHOW)d[k]=pick(k,B.id?B:null,M,T);
+  d.pads=list('pads','src',PAD);d.tabs=list('tabs','id',['name']);
+  for(const p of d.pads)if(!d.tabs.some(t=>t.id===p.tab))d.tabs.push(M.tabs.find(t=>t.id===p.tab)||T.tabs.find(t=>t.id===p.tab)||{id:p.tab,name:'Songs'});  // a song never vanishes with its tab
+  if(!d.tabs.length)d.tabs=T.tabs;
+  const has=new Set(d.pads.map(p=>p.src));
+  d.hidden=mergeKeys(B.hidden,M.hidden,T.hidden).filter(h=>!has.has(h)).sort();
+  d.queue=list('queue','q',[]).filter(e=>has.has(e.src));
+  const rows=new Map(d.tabs.map(t=>[t.id,[]]));for(const p of d.pads)rows.get(p.tab).push(p);d.pads=[...rows.values()].flat();
+  return{id:d.id,name:d.name,removed:d.removed,order:d.order,auto:d.auto,hidden:d.hidden,queue:d.queue,tabs:d.tabs,pads:d.pads};
+}
+/* put the combined state into the show on this device; a playing song is left alone */
+function applyDoc(S,d){
+  if(same(docOf(S),d))return false;
+  const old=padsOf(S),bySrc=new Map(old.filter(p=>p.src&&!p.gone).map(p=>[p.src,p])),where=new Map(S.tabs.flatMap(t=>t.pads.map(p=>[p,t]))),here=S.tabs[S===show?tab:0],queued=S.queue||[];
+  S.tabs=d.tabs.map(t=>Object.assign(S.tabs.find(o=>o.id===t.id)||{id:t.id},{name:t.name,pads:[]}));
+  for(const {tab:t,src,...set} of d.pads){const p=bySrc.get(src)||{id:uid(),src};bySrc.delete(src);const heard=p.vol!==set.vol||p.loop!==set.loop;S.tabs.find(o=>o.id===t).pads.push(Object.assign(p,set));const r=P.get(p.id);if(heard&&r?.gain&&r.state==='playing'){r.el.loop=!!p.loop;r.gain.gain.setTargetAtTime(p.vol/100,ctx.currentTime,.05)}}
+  for(const p of old){const lost=p.src&&bySrc.get(p.src)===p;
+    if(!p.src||p.gone||(lost&&live(p.id))){if(p.src)p.gone=true;const t=where.get(p);(S.tabs.find(o=>o.id===t.id)||S.tabs.find(o=>bare(o.name)===bare(t.name))||S.tabs[0]).pads.push(p)}
+    else if(lost){release(p.id);if(p.file)delFile(p.file)}}
+  const now=padsOf(S);
+  S.queue=[...d.queue.map(e=>({q:e.q,id:now.find(p=>p.src===e.src)?.id})),...queued.filter(e=>now.some(p=>p.id===e.id&&!p.src))].filter(e=>e.id);
+  for(const k of SHOW)S[k]=d[k];S.hidden=d.hidden;
+  if(S===show){tab=Math.max(0,S.tabs.findIndex(t=>t.id===here?.id));lib.cur=S.id}
+  return true;
+}
+/* never redraw in the middle of a tap */
+let finger=false;
+addEventListener('pointerdown',()=>finger=true,true);for(const e of ['pointerup','pointercancel','blur'])addEventListener(e,()=>finger=false,true);
+const rest=ms=>new Promise(r=>setTimeout(r,ms));
+const settled=async()=>{for(let i=0;i<50&&(finger||performance.now()-armT<TAP);i++)await rest(80)};
+
+const listMusic=async()=>{const a=await fetch('api/files',{cache:'no-store'});if(!a.ok)throw Error('server');const m=new Map();
+  for(const [n,size,mtime,tag] of await a.json()){const i=n.indexOf('/'),d=i<0?'':n.slice(0,i),q=n.slice(i+1);if(!m.has(d))m.set(d,{ver:null,songs:new Map()});
+    if(q===SETTINGS)m.get(d).ver=tag;else if(!q.endsWith('/'+SETTINGS))m.get(d).songs.set(q,{size,mtime,tag})}
+  return m};
+async function getDoc(dir){
+  const a=await fetch(enc((dir?dir+'/':'')+SETTINGS),{cache:'no-store'});if(a.status===404)return null;if(!a.ok)throw Error('server');
+  const j=await a.json();return{ver:a.headers.get('X-Version'),edited:num(j.edited,0,8e15,0),doc:read(j,dir)};
+}
+const quietShow=S=>S!==show||!busy&&!padsOf(S).some(p=>live(p.id));
+const untouched=S=>!S.base&&!S.edited&&!padsOf(S).length;
+
+/* bring one show and the server to the same state; true if this device changed */
+async function syncShow(S,ver){
+  let changed=false;
+  for(let i=0;i<8;i++){
+    let mine=docOf(S);
+    if(S.base&&ver&&ver===S.ver&&same(mine,S.base))return changed;
+    let theirs=null,edited=0;
+    if(ver){if(S.base&&ver===S.ver)theirs=S.base;else{const g=await getDoc(S.dir);if(g){theirs=g.doc;ver=g.ver;edited=g.edited}else ver=null}}
+    mine=docOf(S);
+    const all=theirs?merge3(S.base||mine,mine,theirs):mine;
+    if(theirs?.removed&&all.removed&&!mine.removed){               // deleted on another device
+      if(!quietShow(S))return changed;
+      await settled();dropShow(S);return true;
+    }
+    if(!theirs||!same(all,theirs)){
+      const a=await fetch(enc(rel(S,SETTINGS)),{method:'PUT',headers:{'X-Show-Player':'1','X-Base':ver||'none'},body:write(all,Math.max(clock(),edited+1,S.edited||0))});
+      if(a.status===409){const g=await getDoc(S.dir);if(!S.base&&S.dir&&g&&g.doc.id!==S.id){S.dir=null;want=true;return changed}      // somebody else took this folder name first
+        ver=g?.ver||null;await rest(Math.random()*150);continue}
+      if(!a.ok)throw Error('server');
+      ver=(await a.json()).version;
+    }
+    await settled();
+    const late=docOf(S);                                          // changes made while we were talking to the server
+    changed=applyDoc(S,merge3(mine,late,all))||changed;S.base=all;S.ver=ver;
+    if(same(docOf(S),all))return changed;
+  }
+  return changed;
+}
+function dropShow(S){
+  padsOf(S).forEach(p=>{release(p.id);if(p.file)delFile(p.file)});lib.shows=lib.shows.filter(s=>s!==S);
+  if(!lib.shows.length)lib.shows.push(newShow('My show',''));
+  if(S===show){for(const d of document.querySelectorAll('dialog[open]'))d.close();useShow(lib.shows[0]);toast(`“${S.name}” was deleted on another device.`)}
+}
+/* a new show gets a folder of its own; the name of a deleted show brings that show back */
+async function claim(S,groups){
+  const b=safe(S.name),names=new Map([...groups.keys()].map(d=>[d.toLowerCase(),d]));
+  for(let i=1;i<100;i++){
+    const d=i>1?`${b} (${i})`:b,g=names.get(d.toLowerCase());
+    if(lib.shows.some(o=>o!==S&&o.dir!=null&&o.dir.toLowerCase()===d.toLowerCase()))continue;
+    if(g===undefined){S.dir=d;return null}
+    const v=groups.get(g).ver&&await getDoc(g);
+    if(!v||!v.doc.removed||padsOf(S).length||S.order)continue;
+    S.dir=g;S.base=v.doc;S.ver=v.ver;applyDoc(S,{...v.doc,id:S.id,name:S.name,removed:false,hidden:[]});return v.ver;
+  }
+}
+let kickT=0, want=false, running=false, shout=false;
+const kick=(ms=250)=>{if(!server)return;clearTimeout(kickT);kickT=setTimeout(runSync,ms)};
+async function runSync(){
+  if(running){want=true;return}
+  running=true;
+  try{do{want=false;await syncAll()}while(want);
+    if(down){down=false;drawSound();for(const p of allPads())delete p.failed}
+    $('note').textContent=note||serverNote;if(shout)toast('This device has the same shows as the server.');
+  }catch(e){if(e.message!=='server'&&!/fetch|network|load failed/i.test(e.message))console.error(e);down=true;drawSound();$('note').textContent='The server does not answer. Changes are kept here and shared later.';if(shout)toast('The server does not answer.')}
+  shout=false;running=false;clearTimeout(kickT);kickT=setTimeout(runSync,down?3000:5000);
+}
+let note='';
+async function syncAll(){
+  const groups=await listMusic();let changed=false;note='';
+  if(!groups.size&&lib.shows.some(S=>S.base&&padsOf(S).length)){note='The music folder on the server is empty. Nothing was changed on this device.';return}
+  for(const S of [...(lib.dead||[])]){                              // deleted here, tell the server
+    if(S.dir!=null&&groups.has(S.dir)&&S.base)await syncShow(S,groups.get(S.dir).ver);
+    if(S.removed)lib.dead=lib.dead.filter(s=>s!==S);changed=true}
+  const byDir=d=>[...lib.shows,...(lib.dead||[])].find(s=>s.dir!=null&&s.dir.toLowerCase()===d.toLowerCase());
+  const lonely=lib.shows.length===1&&untouched(lib.shows[0])?lib.shows[0]:null;
+  for(const [d,g] of groups){
+    let S=byDir(d);if(S)continue;
+    const v=g.ver?await getDoc(d):null;
+    if(!v&&!g.songs.size)continue;
+    if(v?.doc.removed){const old=new Set([...v.doc.hidden,...v.doc.pads.map(p=>p.src)]);if(![...g.songs.keys()].some(n=>!old.has(n)))continue;
+      v.doc={...v.doc,removed:false,pads:[],queue:[],hidden:[...old].sort()}}    // new songs in the folder of a deleted show
+    S=v&&lib.shows.find(s=>s.id===v.doc.id&&s.dir!=null&&!groups.has(s.dir));      // the folder was renamed
+    if(S){S.dir=d;continue}
+    S=newShow(v?.doc.name||d||'My show',d);S.id=v&&!lib.shows.some(s=>s.id===v.doc.id)?v.doc.id:v?uid():'n:'+d;S.tabs[0].id='n:Tab 1';
+    if(v){applyDoc(S,{...v.doc,id:S.id});if(!v.doc.removed&&g.ver){S.base=v.doc;S.ver=v.ver}}
+    await settled();lib.shows.push(S);changed=true;
+  }
+  for(const S of [...lib.shows]){
+    if(S.dir==null){if(S===show&&$('showDlg').open)continue;await claim(S,groups);changed=true}
+    const g=groups.get(S.dir);
+    if(untouched(S)&&!g)continue;
+    if(!g&&S.base&&same(docOf(S),S.base)){if(quietShow(S)){dropShow(S);changed=true}continue}   // its folder was deleted on the server
+    changed=await syncShow(S,g?.ver||null)||changed;
+  }
+  if(lib.shows.length>1){const real=lib.shows.filter(S=>!(untouched(S)&&!groups.get(S.dir)));
+    if(real.length&&real.length<lib.shows.length){lib.shows=real;if(!real.includes(show))useShow(real[0]);changed=true}}
+  if(lonely&&!lib.shows.includes(lonely)&&!lib.shows.includes(show))useShow(lib.shows[0]);
+  songsNow=groups;
+  persist();if(changed)refresh();
+  if(!mine)follow();
+  work();
+}
+function refresh(){
+  render();preload();
+  if($('padDlg').open){const p=find(cur);if(!p||p.gone){$('padDlg').close();toast('This button was deleted on another device.')}else fillPad(p)}
+  if($('tabDlg').open&&document.activeElement!==$('tName'))$('tName').value=show.tabs[tab].name;
+  if($('showDlg').open&&document.activeElement!==$('sName'))$('sName').value=show.name;
+}
+/* songs travel one at a time in the background: first the show on screen */
+let songsNow=new Map(), working=false, full1=false;
+const onServer=(S,p)=>songsNow.get(S.dir)?.songs.get(p.src);
+const stale=(S,p)=>{const f=onServer(S,p);return !!f&&(!p.file||(p.csize??p.fsize)!==f.size||p.mtime!==f.mtime)};
+const fetching=new Map();
+function fetchPad(S,p){
+  if(fetching.has(p.id))return fetching.get(p.id);
+  const job=(async()=>{
+    const f=onServer(S,p),a=await fetch(enc(rel(S,p.src)),{cache:'no-store'});if(!a.ok)throw Error('missing');
+    const blob=await a.blob(),type=blob.type.startsWith('audio/')||blob.type.startsWith('video/')?blob.type:'audio/mpeg',copy=new Blob([await blob.arrayBuffer()],{type});
+    if(p.fsize!==copy.size||!p.dur){const i=await analyse(copy);if(!i||!(i.dur>0))throw Error('format');Object.assign(p,i,{fsize:copy.size})}
+    if(!mine){p.csize=copy.size;p.mtime=f?.mtime;return}
+    const file=uid();await putFile(file,copy);
+    if(p.file){if(live(p.id)){delFile(file);throw Error('busy')}release(p.id);delFile(p.file)}
+    Object.assign(p,{file,csize:copy.size,mtime:f?.mtime});delete p.failed;persist();
+  })().finally(()=>fetching.delete(p.id));
+  fetching.set(p.id,job);return job;
+}
+async function upload(S,p){
+  const blob=await getFile(p.file);if(!blob)throw Error('missing');
+  const songs=(await listMusic()).get(S.dir)?.songs||new Map(),low=new Set([...songs.keys()].map(n=>n.toLowerCase()));
+  const raw=safe(p.fname||`${p.name}.${EXT[blob.type]||'mp3'}`),dot=raw.lastIndexOf('.'),base=dot>0?raw.slice(0,dot):raw,ext=dot>0?raw.slice(dot):'';
+  const mine=n=>padsOf(S).some(o=>o.src===n);
+  for(let i=1;i<200;i++){
+    const n=i>1?`${base} (${i})${ext}`:raw,f=songs.get(n);
+    let m=null;
+    if(f&&f.size===blob.size&&!mine(n))m=f;                         // the same song is already there
+    else if(low.has(n.toLowerCase())||mine(n))continue;
+    else{const a=await fetch(enc(rel(S,n)),{method:'PUT',headers:{'X-Show-Player':'1'},body:blob});if(a.status===409)continue;if(!a.ok)throw Error(a.status===507?'full':'server');m=await a.json()}
+    if(!padsOf(S).includes(p))return;
+    S.hidden=S.hidden.filter(h=>h!==n);Object.assign(p,{src:n,fsize:m.size,csize:m.size,mtime:m.mtime});if(!mine){delFile(p.file);p.file=null}return kick(0);
+  }
+}
+async function work(){
+  if(working)return;working=true;
+  try{for(;;){
+    const order=[show,...lib.shows.filter(S=>S!==show)].filter(S=>S.base),t=performance.now(),ready=x=>!(x.failed>t);
+    let S,p,f;
+    if((S=order.find(S=>p=padsOf(S).find(p=>!p.src&&p.file&&ready(p))))){
+      try{await upload(S,p)}catch(e){p.failed=t+15000;if(e.message==='full')toast('The server has no room left for this song.')}continue}
+    if(mine&&(S=order.find(S=>p=padsOf(S).find(p=>p.src&&!live(p.id)&&ready(p)&&stale(S,p))))){
+      try{await fetchPad(S,p);if(S===show){await settled();mark();preload();kick()}}
+      catch(e){const no=e.message==='format'||e.message!=='missing'&&e.name!=='TypeError';p.failed=t+(no?1e12:15000);if(e.message==='format'&&S===show)toast(`This browser cannot play “${p.name}”.`);else if(no&&!full1){full1=true;toast('This device cannot store all songs. It plays them directly from the server instead.')}}continue}
+    /* files put into the folder by hand: they get a button */
+    if((mine||!role.main?.online)&&(S=order.find(S=>{const g=songsNow.get(S.dir);if(!g)return false;const have=new Set([...padsOf(S).map(p=>p.src),...S.hidden]);S.skip||={};
+        f=[...g.songs].filter(([n,m])=>!have.has(n)&&m.tag!=='new'&&!(S.skip[n]>t)).sort((a,b)=>a[0].localeCompare(b[0],undefined,{numeric:true}))[0];return f}))){
+      const [n]=f,q=n.split('/');p={id:uid(),src:n,fsize:-1,dur:0};S.skip[n]=t+20000;
+      try{await fetchPad(S,p);const count=padsOf(S).length;await settled();
+        if(!padsOf(S).some(o=>o.src===n)&&!S.hidden.includes(n)){
+          let T=S.tabs[0];if(q.length>1){T=S.tabs.find(t=>bare(t.name)===bare(q[0]));if(!T)S.tabs.push(T={id:'n:'+q[0],name:q[0].slice(0,80),pads:[]})}
+          T.pads.push({...fresh(q.at(-1),{dur:p.dur,peaks:p.peaks},count),id:p.id,src:n,file:p.file,fsize:p.fsize,csize:p.csize,mtime:p.mtime,found:true});
+          if(S.tabs.length>1&&S.tabs[0].id==='n:Tab 1'&&!S.tabs[0].pads.length&&!S.order)S.tabs.shift();
+          stamp(S);persist();if(S===show)refresh();kick(0)}
+        else if(p.file)delFile(p.file);
+      }catch(e){if(e.message==='format')S.skip[n]=t+1e12}continue}
+    break;
+  }}finally{working=false}
+}
+/* ---------- one player on all devices ----------
+   One device makes the sound ("mine"). It runs the player as usual and tells the others what it does.
+   On the others P holds stand-ins that follow this news, and every tap becomes a message to the sound device. */
+const me=uid(), ua=navigator.userAgent, touchMac=/Mac/.test(ua)&&navigator.maxTouchPoints>1;
+const devName=/iPhone/.test(ua)?'iPhone':/iPad/.test(ua)||touchMac?'iPad':/Android/.test(ua)?(/Mobile/.test(ua)?'Android phone':'Android tablet'):/Windows/.test(ua)?'Windows PC':/Mac/.test(ua)?'Mac':'Linux PC';
+const desk=/PC$|^Mac$/.test(devName);
+let mine=false, role={main:null,devices:[]}, claimAt=0, es=null, last=null, lastView=null, holdShow=0, pend={id:null};
+const remote=()=>server&&!mine;
+const post=(what,msg,late)=>fetch('api/'+what,{method:'POST',keepalive:!!late,headers:{'X-Show-Player':'1'},body:JSON.stringify({who:me,...msg})});
+const keepClaim=()=>{if(db)tx('kv','readwrite',s=>s.put(claimAt,'claim')).catch(()=>{})};
+const tell=t=>{toast(t);if(server&&mine)post('say',{text:t}).catch(()=>{})};
+const mainName=()=>role.main?role.main.name:'no device';
+
+function openLive(){
+  es?.close();es=new EventSource(`api/live?who=${me}&name=${encodeURIComponent(devName)}${desk?'&desk=1':''}`);
+  es.onopen=()=>{kick(0);lastKey='';readyTold=null;tellReady();if(claimAt)post('main',{at:claimAt,name:devName}).catch(()=>{});if(mine)sendObs()};
+  es.addEventListener('change',()=>kick(60));
+  es.addEventListener('role',e=>onRole(JSON.parse(e.data)));
+  es.addEventListener('do',e=>{const c=JSON.parse(e.data);if(mine&&Math.abs(clock()-c.at)<5000)fromRemote(c)});      // never act on an old message
+  es.addEventListener('say',e=>{if(!mine)toast(JSON.parse(e.data))});
+  es.onmessage=e=>{last={...JSON.parse(e.data),got:performance.now()};if(!mine)follow()};
+  es.onerror=()=>{if(!mine){role={...role,main:role.main&&{...role.main,online:false}};drawSound()}
+    if(es.readyState===2)setTimeout(openLive,3000)};
+}
+function onRole(r){
+  skew=r.now-Date.now();role=r;
+  const m=r.main;
+  if(m?.who===me){if(!mine)promote();if(claimAt!==m.at){claimAt=m.at;keepClaim()}}
+  else if(mine&&m&&m.at>=claimAt)demote();
+  else if(claimAt&&(!m||!m.online&&m.at<=claimAt))post('main',{at:claimAt,name:devName}).catch(()=>{});          // this browser had the sound before a reload
+  else if(claimAt&&m&&m.at>claimAt){claimAt=0;keepClaim()}
+  drawSound();work();
+}
+/* the sound moves here: go on where the other device was */
+function promote(){
+  const was=last?.show===show.id&&!last.stale?(last.all||[]).filter(x=>x.state==='playing').map(x=>({...x,t:x.t+(performance.now()-last.got)/1000})):[];
+  mine=true;for(const [id,r] of [...P])if(r.virtual)P.delete(id);
+  wakeAudio();tellReady();render();preload();
+  if(was.length)setTimeout(async()=>{
+    if(!mine||ctx.state!=='running')return;
+    for(const x of was){const p=padsOf(show).find(p=>p.src===x.src);if(!p||live(p.id))continue;try{const r=await player(p);r.cue=Math.min(x.t+.3,Math.max(0,p.dur-.2));await start(p)}catch{}}},300);
+}
+function demote(){
+  mine=false;claimAt=0;keepClaim();
+  for(const [id,r] of [...P]){if(r.virtual)continue;P.delete(id);clearTimeout(r.timer);r.el.onended=r.el.onerror=null;
+    if(r.gain&&r.state!=='idle'){const g=r.gain.gain,v=g.value;g.cancelScheduledValues(0);g.setValueAtTime(v,ctx.currentTime);g.linearRampToValueAtTime(0,ctx.currentTime+.4)}
+    setTimeout(()=>{r.el.pause();r.el.removeAttribute('src');r.el.load();r.gain?.disconnect();URL.revokeObjectURL(r.url)},450)}
+  if(last)last.stale=true;render();
+}
+const choose=(who,name)=>{const at=Math.max(clock(),(role.main?.at||0)+1);
+  if(who===me){claimAt=at;keepClaim();role={...role,main:{who:me,name:devName,at,online:true}};if(!mine)promote()}
+  return post('main',{who,at,name})};
+
+/* news from the sound device */
+let lastKey='', lastSent=0;
+function share(data){
+  const now=performance.now(),v=view&&find(view);
+  data.show=show.id;data.all=allPads().filter(p=>live(p.id)&&p.src).map(p=>({src:p.src,t:timeOf(p),state:P.get(p.id).state,moving:!P.get(p.id).el.paused}));
+  data.view=v?.src||null;data.cue=v&&!live(v.id)?timeOf(v):0;
+  const key=JSON.stringify([data.show,data.view,data.cue,data.all.map(x=>[x.src,x.state,x.moving])]);
+  if(key===lastKey&&now-lastSent<(data.all.length?480:8000))return;
+  lastKey=key;lastSent=now;post('now',{data}).catch(()=>{lastKey=''});
+}
+function follow(){
+  const d=last;if(!d||mine||d.stale)return;
+  if(d.show&&d.show!==show.id&&!setup&&performance.now()>holdShow&&!document.querySelector('dialog[open]')){const S=lib.shows.find(S=>S.id===d.show);if(S&&!busy){useShow(S);persist();lastView=null;render()}}
+  const same1=d.show===show.id,want=new Map(),before=JSON.stringify([...P].map(([id,r])=>[id,r.state]));
+  if(same1)for(const x of d.all||[]){const p=padsOf(show).find(p=>p.src===x.src);if(p)want.set(p.id,[p,x])}
+  for(const id of [...P.keys()])if(!want.has(id)){P.delete(id);purge(id)}
+  for(const [id,[p,x]] of want){let r=P.get(id);const now=performance.now();
+    if(!r){r={virtual:true,cue:0,base:x.t,at:now};r.el={get currentTime(){const t=r.base+(r.moving?(performance.now()-r.at)/1000:0);return p.loop&&p.dur?t%p.dur:t},get paused(){return !r.moving}};P.set(id,r)}
+    else if(!x.moving||!r.moving||Math.abs(r.base+(now-r.at)/1000-x.t)>.25){r.base=x.t;r.at=now}
+    r.state=x.state;r.moving=x.moving;if(pend.id===id)pend={id:null}}
+  const v=same1&&d.view&&padsOf(show).find(p=>p.src===d.view);
+  if(v){if(d.view!==lastView||live(v.id)){view=v.id;lastView=d.view}if(d.cue&&!P.has(v.id))P.set(v.id,{virtual:true,state:'idle',cue:d.cue,el:{currentTime:d.cue,paused:true}})}
+  if(before!==JSON.stringify([...P].map(([id,r])=>[id,r.state])))render();else if(!allPads().some(p=>live(p.id)))drawDeck();
+}
+
+/* every button that changes the sound ends here */
+function act(c,pad){
+  if(pad){if(!pad.src&&remote())return toast(`“${pad.name}” is still on its way to the server. Try again in a moment.`);c.src=pad.src;c.show=show.id}
+  else c.show=show.id;
+  if(!remote())return exec(c,pad);
+  if(!role.main&&!down){choose(me,devName).catch(()=>{});return exec(c,pad)}
+  if(down||!role.main?.online)return offline();
+  if(c.do==='start'){pend={id:pad.id};mark();const id=pad.id;setTimeout(()=>{if(pend.id===id){pend={id:null};mark()}},4000)}
+  post('do',{cmd:c}).then(a=>{if(!a.ok)offline()},offline);
+}
+function offline(){pend={id:null};mark();const n=mainName();
+  toast(`The sound comes from “${n}”, but it is not connected.`,()=>{choose(me,devName).catch(()=>{});toast('The sound now comes from this device.')},false,null,'Use this device')}
+function exec(c,pad){
+  switch(c.do){
+    case 'start':return start(pad);
+    case 'stop':return stop(pad);
+    case 'next':return next(c.fade);
+    case 'fade':for(const p of allPads())if(live(p.id)&&P.get(p.id).state==='playing')stop(p,FADE);return;
+    case 'stopall':for(const p of allPads())if(live(p.id)){P.get(p.id).state='playing';stop(p,0)}return;
+    case 'seek':return Promise.resolve(player(pad)).then(r=>{if(r.state==='idle')r.cue=c.t;else r.el.currentTime=Math.min(c.t,pad.dur-.05);drawDeck();sendObs()}).catch(()=>{});
+  }
+}
+async function fromRemote(c){
+  if(c.show!==show.id){
+    const S=lib.shows.find(S=>S.id===c.show);if(!S||c.do!=='start'&&c.do!=='show'&&c.do!=='next')return;
+    if(busy||setup||allPads().some(p=>live(p.id)))return c.do==='show'?(lastKey='',sendObs()):tell(`“${show.name}” is open on “${devName}”. Stop the music there first.`);
+    useShow(S);persist();render();preload();
+  }
+  if(c.do==='show')return;
+  const pad=c.src?padsOf(show).find(p=>p.src===c.src&&(!p.gone||c.do!=='start'&&live(p.id))):null;
+  if(c.src&&!pad)return kick(0);
+  if(c.do==='start'&&live(pad.id)&&P.get(pad.id).state==='playing')return;                  // two people pressed at once
+  if(c.do==='start'||c.do==='next'){wakeAudio();if(ctx.state!=='running')await rest(250);
+    if(ctx.state!=='running'){drawSound();return tell(`“${devName}” needs one tap on its own screen first, then it can play.`)}}
+  exec(c,pad);
+}
+
+/* which device, and is it allowed to make sound */
+let readyTold=null;
+const tellReady=()=>{const ok=mine?ctx?.state==='running':!!navigator.userActivation?.hasBeenActive;if(server&&ok!==readyTold){readyTold=ok;post('ready',{ready:ok}).catch(()=>{readyTold=null})}};
+addEventListener('pointerup',()=>{if(server&&mine){wakeAudio();setTimeout(drawSound,200)}else tellReady()},true);
+function drawSound(){
+  if(!server)return;
+  if(mine&&ctx&&!ctx.onstatechange)ctx.onstatechange=()=>drawSound();
+  const m=role.main,on=mine||m?.online&&!down;
+  $('snd').hidden=false;$('snd').textContent='Sound: '+(mine?'this device':m?m.name+(on?'':' (not connected)'):'choose');$('snd').classList.toggle('off',!on);
+  $('unlock').hidden=!(mine&&ctx?.state!=='running');tellReady();
+  if(!$('sndDlg').open)return;
+  const list=[...role.devices];if(!list.some(d=>d.who===me))list.unshift({who:me,name:devName,ready:true});if(m&&!m.online&&!list.some(d=>d.who===m.who))list.push({...m,gone:true});
+  const count={},label=d=>{const n=list.filter(o=>o.name===d.name).length;count[d.name]=(count[d.name]||0)+1;return d.name+(n>1?` ${count[d.name]}`:'')+(d.who===me?' (this device)':d.gone?' (not connected)':'')};
+  list.sort((a,b)=>a.who<b.who?-1:1);
+  $('sndList').replaceChildren(...list.map(d=>{const l=make('label','opt'),i=make('input');i.type='radio';i.name='snd';i.checked=mine?d.who===me:m?.who===d.who;i.disabled=!!d.gone||down&&d.who!==me;
+    i.onchange=()=>{choose(d.who,d.name).catch(()=>{});$('sndNote').textContent=d.who!==me&&!d.ready?`Tap once on the screen of “${d.name}”, so its browser allows sound.`:''};l.append(i,make('span','',label(d)));return l}));
+}
+$('snd').onclick=()=>{$('sndNote').textContent='';$('sndDlg').showModal();drawSound()};
+$('sndDone').onclick=()=>$('sndDlg').close();
+$('unlock').onclick=()=>{wakeAudio();setTimeout(drawSound,150)};
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)kick(0)});
+addEventListener('online',()=>kick(0));
+const canWrite=async()=>{try{return !!dirH&&canSave&&await dirH.queryPermission({mode:'readwrite'})==='granted'}catch{return false}};
+const writeTo=async(H,name,data)=>{const w=await(await H.getFileHandle(name,{create:true})).createWritable();try{await w.write(data);await w.close()}catch(e){await w.abort().catch(()=>{});throw e}};
+let setT=0, chain=Promise.resolve();
+const safe=n=>n.replace(/[\\/:*?"<>|\x00-\x1f]/g,'_').replace(/^[. ]+|[. ]+$/g,'')||'Show';
+const freeDir=S=>{const used=lib.shows.filter(o=>o!==S&&o.dir!=null).map(o=>o.dir.toLowerCase()),b=safe(S.name);let d=b,i=2;while(used.includes(d.toLowerCase()))d=`${b} (${i++})`;return d};
+const freeName=n=>{let m=n,i=2;while(lib.shows.some(s=>s.name===m))m=`${n} (${i++})`;return m};
+const dirFor=S=>S.dir?dirH.getDirectoryHandle(S.dir,{create:true}):Promise.resolve(dirH);
+function writeSettings(S=show){if(server)return kick();clearTimeout(setT);setT=setTimeout(()=>{chain=chain.then(async()=>{
+  if(busy||S.dir==null||!await canWrite())return;            // a running update writes the settings itself
+  const at=S.edited;await writeTo(await dirFor(S),SETTINGS,settingsText(S));S.disk=at}).catch(()=>toast('The settings could not be written to the music folder. They are still saved in this browser.'))},400)}
+const settingsText=(S,removed)=>JSON.stringify({id:S.id,name:S.name,edited:removed?Math.max(clock(),S.edited+1):S.edited,removed:!!removed,order:!!S.order,hidden:removed?[...S.hidden,...padsOf(S).map(p=>p.src).filter(Boolean)]:S.hidden,
+  auto:S.auto!==false,queue:(S.queue||[]).map(e=>({q:e.q,src:padsOf(S).find(p=>p.id===e.id)?.src})).filter(e=>e.src),
+  tabs:S.tabs.map(t=>({id:t.id,name:t.name,pads:t.pads.filter(p=>p.src).map(p=>({src:p.src,fsize:p.fsize,...clean(p)}))}))});
+const EXT={'audio/mpeg':'mp3','audio/wav':'wav','audio/x-wav':'wav','audio/mp4':'m4a','audio/x-m4a':'m4a','audio/aac':'aac','audio/ogg':'ogg','audio/flac':'flac','audio/x-flac':'flac','audio/webm':'webm'};
+/* copy songs that were added in the player into the folder, so the folder is always complete */
+async function pushPads(S){
+  if(server){kick(0);return 0}
+  if(!await canWrite()||!padsOf(S).length&&!S.edited)return 0;
+  if(S.dir==null)S.dir=freeDir(S);
+  let H;try{H=await dirFor(S)}catch{return 0}
+  const taken=new Set();let k=0;
+  try{for await(const [n] of H.entries())taken.add(n.toLowerCase())}catch{return 0}
+  for(const p of padsOf(S).filter(p=>!p.src)){
+    try{
+      const blob=await getFile(p.file);if(!blob)continue;
+      const raw=(p.fname||`${p.name}.${EXT[blob.type]||'mp3'}`).replace(/[\\/:*?"<>|\x00-\x1f]/g,'_').replace(/^[. ]+/,'')||'song.mp3';
+      const dot=raw.lastIndexOf('.'),base=dot>0?raw.slice(0,dot):raw,ext=dot>0?raw.slice(dot):'';
+      let name=raw,i=2,there=null;
+      if(taken.has(raw.toLowerCase())&&!padsOf(S).some(o=>o.src===raw))there=await H.getFileHandle(raw).then(h=>h.getFile()).catch(()=>null);
+      const reuse=there&&there.size===blob.size;            // the same song is already in the folder
+      if(!reuse)while(taken.has(name.toLowerCase()))name=`${base} (${i++})${ext}`;
+      if(!reuse)await writeTo(H,name,blob);taken.add(name.toLowerCase());
+      const f=await(await H.getFileHandle(name)).getFile();
+      p.src=name;p.fsize=f.size;p.mtime=f.lastModified;unhide(name,S);k++;
+    }catch{toast(`“${p.name}” could not be copied into the music folder.`);break}
+  }
+  if(k){stamp(S);persist()}
+  if(S.edited!==S.disk)try{const at=S.edited;await writeTo(H,SETTINGS,settingsText(S));S.disk=at;persist()}catch{}     // unchanged settings are left alone
+  return k;
+}
+async function walk(h,path,out,depth){
+  for await(const [n,e] of h.entries()){if(n.startsWith('.'))continue;
+    if(e.kind==='directory'){if(depth<4)await walk(e,path+n+'/',out,depth+1)}
+    else if(n===SETTINGS||looksAudio({name:n,type:''}))out.set(path+n,()=>e.getFile())}
+  return out}
+async function readHandle(quiet){
+  try{return await walk(dirH,'',new Map(),0)}
+  catch{if(!quiet)toast('The music folder was moved or renamed. Press “Change folder” and choose it again.');return null}
+}
+async function openFolder(again){
+  if(server){shout=true;kick(0);return}
+  if(!quiet1())return;
+  if(!self.showDirectoryPicker||framed){$('dir').value='';$('dir').click();return}
+  try{
+    if(dirH&&!again){if(await dirH.requestPermission({mode:'readwrite'})!=='granted')return toast('The browser needs your permission to read the music folder.')}
+    else{
+      let h=await showDirectoryPicker({id:'music',mode:'readwrite'});
+      try{h=await h.getDirectoryHandle('music')}catch{}        // the whole player folder was chosen
+      if(dirH&&!await dirH.isSameEntry(h).catch(()=>false))for(const S of lib.shows)for(const p of padsOf(S)){try{await find1(h,p.src&&(S.dir?S.dir+'/':'')+p.src)}catch{p.src=null;S.hidden=[]}}
+      dirH=h;if(db)await tx('kv','readwrite',s=>s.put(h,'folder')).catch(()=>{});
+    }
+  }catch(e){if(e.name!=='AbortError'){$('dir').value='';$('dir').click()}return}
+  const files=await readHandle();if(files)await sync(files);
+}
+const find1=async(h,src)=>{if(!src)throw 0;const a=src.split('/'),n=a.pop();for(const d of a)h=await h.getDirectoryHandle(d);return h.getFileHandle(n)};
+$('dir').onchange=()=>{
+  const out=new Map(),list=[...$('dir').files].map(f=>[f.webkitRelativePath.split('/').slice(1),f]);
+  const whole=list.some(([a])=>a[0]==='music'&&a.length>1);
+  for(let [a,f] of list){if(whole){if(a[0]!=='music')continue;a=a.slice(1)}
+    if(a.some(x=>x.startsWith('.'))||!a.length)continue;if(f.name===SETTINGS||looksAudio({name:f.name,type:''}))out.set(a.join('/'),async()=>f)}
+  sync(out);
+};
+async function readSettings(files){
+  if(!files.has(SETTINGS))return null;
+  try{const j=JSON.parse(await(await files.get(SETTINGS)()).text());
+    return{id:String(j.id||'').slice(0,40),name:String(j.name||'').slice(0,60),removed:!!j.removed,order:!!j.order,auto:j.auto!==false,queue:Array.isArray(j.queue)?j.queue.filter(e=>e&&e.src).map(e=>({q:String(e.q),src:String(e.src)})):[],edited:num(j.edited,0,8e15,0),hidden:Array.isArray(j.hidden)?j.hidden.map(String):[],
+      tabs:j.tabs.map(t=>({id:t.id&&String(t.id).slice(0,60),name:String(t.name).slice(0,80),pads:t.pads.filter(p=>typeof p.src==='string').map(p=>({...clean(p),src:p.src,known:num(p.fsize,0,2**40,-1)}))}))}}catch{return null}
+}
+/* bring the music folder and this browser to the same state, one show after the other */
+async function sync(files,quiet){
+  if(busy)return;busy=true;
+  const sum={added:0,changed:0,bad:[],lost:[],gone:0,full:false};
+  try{
+    if(!quiet)toast('Reading the music folder…',null,true);
+    navigator.storage?.persist?.().catch(()=>{});
+    const groups=new Map();
+    for(const [n,get] of files){const i=n.indexOf('/'),d=i<0?'':n.slice(0,i);if(!groups.has(d))groups.set(d,new Map());groups.get(d).set(n.slice(i+1),get)}
+    const jobs=[];
+    for(const [d,g] of groups){
+      const theirs=await readSettings(g),songs=[...g.keys()].filter(n=>n!==SETTINGS);
+      let S=lib.shows.find(s=>s.dir!=null&&s.dir.toLowerCase()===d.toLowerCase());
+      if(!S&&theirs?.id&&!theirs.removed)S=lib.shows.find(s=>s.id===theirs.id&&(s.dir==null||!groups.has(s.dir)));   // renamed folder
+      if(!S&&d)S=lib.shows.find(s=>s.dir==null&&safe(s.name).toLowerCase()===d.toLowerCase());
+      if(!S){
+        if(theirs?.removed?!songs.some(n=>!theirs.hidden.includes(n)):!songs.length&&!theirs)continue;
+        S=newShow(freeName(theirs?.name||d||'My show'),d);if(theirs?.id&&!lib.shows.some(s=>s.id===theirs.id))S.id=theirs.id;lib.shows.push(S);
+      }else if(theirs?.removed&&!S.revive&&theirs.edited>S.edited&&padsOf(S).every(p=>p.src)&&!songs.some(n=>!theirs.hidden.includes(n))){   // deleted on another device
+        if(S===show&&padsOf(S).some(p=>live(p.id)))continue;
+        padsOf(S).forEach(p=>{release(p.id);delFile(p.file)});lib.shows=lib.shows.filter(s=>s!==S);
+        if(!lib.shows.length)lib.shows.push(newShow('My show',''));if(S===show)useShow(lib.shows[0]);continue;
+      }else if(theirs?.name&&!theirs.removed&&theirs.edited>S.edited)S.name=theirs.name;
+      S.dir=d;
+      if(theirs){if(S.revive)theirs.hidden=[];else if(theirs.removed)theirs.tabs=[]}
+      delete S.revive;jobs.push([S,g,theirs]);
+    }
+    for(const [S,g,theirs] of jobs)await merge(S,g,theirs,quiet,sum);
+    const seen=new Set(jobs.map(j=>j[0]));
+    for(const S of lib.shows)if(!seen.has(S)){const n=padsOf(S).filter(p=>p.src).length;if(n)sum.gone+=n;else await pushPads(S)}
+    /* an untouched empty show is only a placeholder */
+    const real=lib.shows.filter(S=>padsOf(S).length||S.edited);
+    if(real.length&&real.length<lib.shows.length){lib.shows=real;if(!real.includes(show))useShow(real[0])}
+    persist();
+    const say=[],{added,changed,bad,lost,gone,full}=sum;
+    if(added)say.push(`${added} ${added===1?'song':'songs'} loaded from the music folder.`);
+    if(changed)say.push(`${changed} changed ${changed===1?'file':'files'} updated.`);
+    if(full)say.push('This device has no room left, so some songs are missing.');
+    if(bad.length)say.push(`This browser cannot play: ${bad.join(', ')}.`);
+    if(lost.length)say.push(`Missing in the folder: ${lost.join(', ')}.`);
+    if(gone&&!quiet)say.push(`${gone} ${gone===1?'song is':'songs are'} no longer in the folder but still stored in the player.`);
+    if(say.length)toast(say.join(' '));else if(!quiet)toast([...files.keys()].some(n=>!n.endsWith(SETTINGS))?'Everything is up to date.':'No songs in this folder yet. Put audio files into it and press the button again.');
+  }catch{toast('The music folder could not be read completely. Press the button again.')}
+  busy=false;render();preload();
+}
+async function merge(S,files,theirs,quiet,sum){
+  const start0=padsOf(S).length,bad=sum.bad;let added=0,changed=0,full=false;
+  /* songs added in the player earlier that are the same files as in the folder */
+  const loose=padsOf(S).filter(p=>!p.src);
+  if(loose.length){const used=new Set(padsOf(S).map(p=>p.src)),free=[];
+    for(const [n,get] of files)if(n!==SETTINGS&&!used.has(n)){const f=await get().catch(()=>null);if(f)free.push({n,f})}
+    for(const p of loose){const b=await getFile(p.file),i=b?free.findIndex(x=>x.f.size===b.size&&(p.fname?p.fname===x.f.name:true)):-1;
+      if(i>=0){const{n,f}=free.splice(i,1)[0];p.src=n;p.fsize=f.size;p.mtime=f.lastModified;unhide(n,S)}}}
+  S.disk=theirs?theirs.edited:null;
+  let old=JSON.stringify(S.tabs.map(t=>[t.name,t.pads.map(p=>p.id)]));
+  const mine=new Map(padsOf(S).filter(p=>p.src).map(p=>[p.src,p]));
+  const tabFor=name=>{let t=S.tabs.find(t=>t.name===name)||S.tabs.find(t=>bare(t.name)===bare(name));if(!t)S.tabs.push(t={id:uid(),name,pads:[]});return t};
+  if(theirs&&theirs.edited>S.edited){         // the folder was arranged later than this browser
+    const before=S.tabs;
+    S.tabs=theirs.tabs.map((t,i)=>({id:t.id||before.find(b=>b.name===t.name)?.id||uid(),name:t.name,pads:t.pads.map(p=>{
+      const m=mine.get(p.src);if(!m)return{...p,id:uid()};
+      const{dur,peaks,known,src,...set}=p;return Object.assign(m,set)})}));
+    const ids=new Set();for(const t of S.tabs){if(ids.has(t.id))t.id=uid();ids.add(t.id)}
+    const kept=new Set(padsOf(S).map(p=>p.id));
+    for(const t of before)for(const p of t.pads)if(!kept.has(p.id)&&!(p.src&&theirs.hidden.includes(p.src)))tabFor(t.name).pads.push(p);
+    for(const p of mine.values())if(!padsOf(S).includes(p)){release(p.id);delFile(p.file)}
+    S.hidden=theirs.hidden;S.edited=theirs.edited;S.order=theirs.order;S.auto=theirs.auto;S.queue=theirs.queue.map(e=>({q:e.q,id:padsOf(S).find(p=>p.src===e.src)?.id})).filter(e=>e.id);
+    old=JSON.stringify(S.tabs.map(t=>[t.name,t.pads.map(p=>p.id)]));
+  }else if(theirs){if(!S.hidden.length)S.hidden=theirs.hidden.filter(h=>!mine.has(h));for(const t of theirs.tabs)for(const p of t.pads)if(!mine.has(p.src)&&!S.hidden.includes(p.src))tabFor(t.name).pads.push({...p,id:uid()})}
+  if(!S.tabs.length)S.tabs.push({id:uid(),name:'Tab 1',pads:[]});
+  if(S===show&&tab>=S.tabs.length)tab=0;
+  /* files nobody has placed yet: a subfolder becomes a tab */
+  const have=new Set(padsOf(S).map(p=>p.src)),names=[...files.keys()].filter(n=>n!==SETTINGS).sort((a,b)=>a.localeCompare(b,undefined,{numeric:true}));
+  for(const n of names)if(!have.has(n)&&!S.hidden.includes(n)){const a=n.split('/');(a.length>1?tabFor(a[0].slice(0,40)):S.tabs[S===show?tab:0]).pads.push({id:uid(),src:n,fresh:true})}
+  const drop=new Set(),todo=padsOf(S).filter(p=>p.src&&files.has(p.src));let k=0;
+  for(const p of todo){
+    let f;try{f=await files.get(p.src)()}catch{if(!p.file)drop.add(p);continue}
+    if(p.file&&p.fsize===f.size&&p.mtime===f.lastModified)continue;
+    if(p.file&&live(p.id))continue;
+    if(!quiet||!p.file)toast(`Reading ${++k}: ${f.name}`,null,true);
+    try{
+      const blob=new Blob([await f.arrayBuffer()],{type:f.type||'audio/mpeg'});
+      const same=!p.file&&p.known===f.size&&p.peaks&&p.dur>0,info=same?{dur:p.dur,peaks:p.peaks}:await analyse(blob);
+      if(!info||!(info.dur>0)){bad.push(f.name);if(!p.file)drop.add(p);continue}
+      const file=uid();try{await putFile(file,blob)}catch{full=true;if(!p.file)drop.add(p);continue}
+      if(p.file){release(p.id);delFile(p.file);changed++}else added++;
+      if(p.fresh)Object.assign(p,fresh(f.name,info,padsOf(S).indexOf(p)));else Object.assign(p,info);
+      Object.assign(p,{file,fsize:f.size,mtime:f.lastModified});
+    }catch{bad.push(f.name);if(!p.file)drop.add(p)}
+  }
+  const lost=padsOf(S).filter(p=>!p.file&&!drop.has(p));
+  for(const t of S.tabs)t.pads=t.pads.filter(p=>p.file&&!drop.has(p));
+  if(S.tabs.length>1&&!start0){const f=S.tabs.filter(t=>t.pads.length||theirs?.tabs.some(x=>x.name===t.name));if(f.length)S.tabs=f}
+  if(S===show&&tab>=S.tabs.length)tab=0;
+  for(const p of padsOf(S)){delete p.fresh;delete p.known}
+  const moved=old!==JSON.stringify(S.tabs.map(t=>[t.name,t.pads.map(p=>p.id)]));
+  /* incomplete reads must not overwrite the arrangement in the folder */
+  const whole=!lost.length&&!full&&![...drop].some(p=>!p.fresh);
+  if(moved||changed){if(whole)stamp(S);persist()}
+  if(whole||!theirs)await pushPads(S);
+  const gone=padsOf(S).filter(p=>p.src&&!files.has(p.src)&&!S.hidden.includes(p.src)&&mine.has(p.src)).length;
+  sum.added+=added;sum.changed+=changed;sum.gone+=gone;sum.full||=full;sum.lost.push(...lost.map(p=>p.name));
+}
+$('folder').onclick=$('folder3').onclick=()=>openFolder();$('folder2').onclick=()=>openFolder(true);
+
+/* ---------- shows ---------- */
+const quiet1=()=>{const m=allPads().some(p=>live(p.id))?'Stop the music first.':busy?'Still reading the last files. Try again in a moment.':'';if(m)toast(m);return!m};
+function useShow(S){for(const id of [...P.keys()])release(id);show=S;lib.cur=S.id;tab=0;view=null;queueing=false;shown=null}
+function changeShow(S){if(!quiet1())return render();closeToast();useShow(S);persist();render();preload()}
+$('showSel').onchange=()=>changeShow(lib.shows.find(s=>s.id===$('showSel').value));
+$('newShow').onclick=()=>{if(!quiet1())return;const S=newShow(freeName(`Show ${lib.shows.length+1}`));stamp(S);lib.shows.push(S);changeShow(S);editShow()};
+$('renShow').onclick=()=>editShow();
+function editShow(){$('sName').value=show.name;$('showDlg').showModal();$('sName').select()}
+$('sName').oninput=()=>{show.name=$('sName').value.trim()||'Untitled show';edited()};
+$('sDone').onclick=()=>$('showDlg').close();
+$('showDlg').onclose=async()=>{                    // the name is final now, so the show gets its folder
+  if(!lib.shows.includes(show)||show.dir!=null||busy||!await canWrite())return kick(0);
+  show.dir=freeDir(show);show.revive=true;const f=await readHandle(true);if(f)await sync(f,true)};
+$('sDel').onclick=()=>{
+  if(!quiet1())return $('showDlg').close();
+  const S=show,i=lib.shows.indexOf(S);lib.shows.splice(i,1);$('showDlg').close();
+  if(!lib.shows.length)lib.shows.push(newShow('My show',''));
+  useShow(lib.shows[Math.max(0,i-1)]);persist();render();preload();
+  if(server){S.removed=true;(lib.dead||=[]).push(S);persist()}
+  const mark=removed=>{
+    if(server)return kick(0);
+    if(S.dir!=null)chain=chain.then(async()=>{if(await canWrite())await writeTo(await dirFor(S),SETTINGS,settingsText(S,removed))}).catch(()=>{})};
+  mark(true);
+  toast(`“${S.name}” deleted.${S.dir&&!server?' Its files stay in the music folder.':''}`,()=>{if(!quiet1())return;
+    lib.shows=lib.shows.filter(s=>padsOf(s).length||s.edited);stamp(S);if(server){S.removed=false;lib.dead=lib.dead.filter(s=>s!==S);lib.shows=lib.shows.filter(s=>s.dir!==S.dir)}lib.shows.splice(i,0,S);useShow(S);mark(false);persist();render();preload()},false,()=>padsOf(S).forEach(p=>delFile(p.file)))};
+
+/* ---------- running order: one line of text = one part of the show ---------- */
+const strip=l=>l.trim().replace(/^(?:\(?\d+(?:\.\d+)*\s*[.):]+(?!\d)\s*|\d+\s*[-–]\s+|[-*•‣·–—]+\s+)+/,'').trim();
+const bare=n=>strip(n).toLowerCase();
+const words=n=>[...new Set(n.toLowerCase().match(/[\p{L}\p{N}]+/gu)||[])];
+function alike(a,b){const A=words(a),B=words(b),n=x=>/^\d+$/.test(x),na=A.filter(n),nb=B.filter(n);
+  if(na.length&&nb.length&&!na.some(x=>nb.includes(x)))return 0;       // "Dance 1" is not "Dance 2"
+  return 2*A.filter(x=>B.includes(x)).length/(A.length+B.length||1)}
+/* pair each line with a part that already exists, so its songs stay with it */
+function plan(text){
+  const lines=text.split(/\r?\n/).map(strip).filter(Boolean).map(n=>n.slice(0,80)),old=show.tabs,to=lines.map(()=>-1),used=new Set();
+  const take=(i,j)=>{to[i]=j;used.add(j)};
+  lines.forEach((l,i)=>{const j=old.findIndex((t,j)=>!used.has(j)&&bare(t.name)===l.toLowerCase());if(j>=0)take(i,j)});
+  const near=[];lines.forEach((l,i)=>{if(to[i]<0)old.forEach((t,j)=>{const a=used.has(j)?0:alike(l,t.name);if(a>.5)near.push([a,i,j])})});
+  near.sort((a,b)=>b[0]-a[0]).forEach(([,i,j])=>{if(to[i]<0&&!used.has(j))take(i,j)});
+  lines.forEach((l,i)=>{if(to[i]>=0)return;                            // rewritten in place, between the same neighbours
+    const a=i?to[i-1]:-1,b=i<lines.length-1?to[i+1]:old.length;if((i&&a<0)||b<0)return;if(b===a+2&&!used.has(a+1)&&show.order)take(i,a+1)});
+  return{lines,to,left:old.filter((t,j)=>!used.has(j)&&(t.pads.length||!runKnown.has(t.id)))};
+}
+let runKnown=new Set();
+const songs=n=>`${n} ${n===1?'song':'songs'}`;
+function runNote(){
+  const {lines,to,left}=plan($('rText').value),out=[lines.length===1?'1 part.':`${lines.length} parts.`];
+  lines.forEach((l,i)=>{const t=show.tabs[to[i]];if(t?.pads.length&&bare(t.name)!==l.toLowerCase())out.push(`“${l}” takes over ${songs(t.pads.length)} from “${t.name}”.`)});
+  for(const t of left)out.push(!t.pads.length?`“${t.name}” was just added on another device. It stays at the end.`:`“${t.name}” is not in the text, but has ${songs(t.pads.length)}. It stays at the end.`);
+  $('rNote').textContent=out.join('\n');$('rBuild').disabled=!lines.length;
+}
+$('run').onclick=$('run2').onclick=()=>{$('rText').value=show.order?show.tabs.map((t,i)=>`${i+1}. ${t.name}`).join('\n'):'';runKnown=new Set(show.tabs.map(t=>t.id));$('rBuild').textContent=show.order?'Update show':'Build show';runNote();$('runDlg').showModal()};
+$('rText').oninput=runNote;$('rCancel').onclick=()=>$('runDlg').close();
+$('rCopy').onclick=()=>(navigator.clipboard?navigator.clipboard.writeText($('rText').value):Promise.reject()).then(()=>{$('rNote').textContent='Copied.'},()=>{$('rText').select();if(document.execCommand('copy')){$('rNote').textContent='Copied.';return}$('rNote').textContent='Press Ctrl+C or Cmd+C to copy.'});
+$('rBuild').onclick=()=>{
+  const {lines,to,left}=plan($('rText').value),S=show,was=S.tabs.map(t=>({...t})),order=S.order,here=S.tabs[tab];
+  S.tabs=[...lines.map((name,i)=>to[i]<0?{id:uid(),name,pads:[]}:{...show.tabs[to[i]],name}),...left];S.order=true;
+  tab=Math.max(0,S.tabs.findIndex(t=>t.id===here?.id));setup=true;$('runDlg').close();edited();preload();
+  toast(`Show built with ${lines.length} ${lines.length===1?'part':'parts'}.`,()=>{
+    const now=new Map(allPads().map(p=>[p.id,p])),kept=new Set();for(const t of was){t.pads=t.pads.filter(p=>now.has(p.id));t.pads.forEach(p=>kept.add(p.id))}
+    was[0].pads.push(...[...now.values()].filter(p=>!kept.has(p.id)));S.tabs=was;S.order=order;tab=0;edited();preload()});
+};
+
+/* ---------- OBS: the player sends the song to OBS, OBS hands it to obs-overlay.html ---------- */
+let obs={on:false,url:'ws://127.0.0.1:4455',pass:''}, ws=null, wsOk=false, wsT=0, obsMsg='Not connected.';
+const b64=b=>btoa(String.fromCharCode(...new Uint8Array(b)));
+const sha=async t=>b64(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(t)));
+const say=m=>{obsMsg=m;$('oState').textContent=m;$('obs').textContent=!obs.on?'OBS stream':wsOk?'OBS connected':'OBS not connected'};
+const peakText=new WeakMap();
+function sendObs(off){
+  if(!server&&(!wsOk||ws.readyState!==1))return;
+  const v=view&&find(view),song=p=>p&&p.kind==='song'&&live(p.id),p=off?null:song(v)?v:allPads().find(song);
+  let data={on:false};
+  if(p){let w='';if(p.peaks){w=peakText.get(p.peaks);if(!w)peakText.set(p.peaks,w=b64(Uint8Array.from(p.peaks)))}
+    const r=P.get(p.id);data={on:true,id:p.id,name:p.name,dur:p.dur,t:timeOf(p),moving:!r.el.paused,loop:!!p.loop,fading:r.state==='fading',peaks:w}}
+  if(server){if(mine&&!off)share(data);return}
+  ws.send(JSON.stringify({op:6,d:{requestType:'CallVendorRequest',requestId:'song',requestData:{vendorName:'obs-browser',requestType:'emit_event',requestData:{event_name:'show-player',event_data:data}}}}));
+}
+setInterval(sendObs,500,false);
+addEventListener('pagehide',()=>{if(server){es?.close();post('bye',{},true).catch(()=>{})}else sendObs(true)});
+addEventListener('pageshow',e=>{if(e.persisted&&server)openLive()});
+function linkObs(){
+  clearTimeout(wsT);if(ws){ws.onclose=ws.onmessage=null;ws.close();ws=null}wsOk=false;
+  if(!obs.on)return say('Not connected.');
+  say('Connecting…');
+  const again=m=>{wsOk=false;say(m);wsT=setTimeout(linkObs,5000)};
+  let s;try{s=ws=new WebSocket(obs.url)}catch{obs.on=false;return say('This address does not work. It should look like ws://127.0.0.1:4455')}
+  s.onmessage=async e=>{let m;try{m=JSON.parse(e.data)}catch{return}
+    if(m.op===0){const d={rpcVersion:1,eventSubscriptions:0},a=m.d.authentication;
+      if(a){if(!crypto.subtle)return say('Open the player as a file or through https to use OBS.');d.authentication=await sha(await sha(obs.pass+a.salt)+a.challenge)}
+      s.send(JSON.stringify({op:1,d}))}
+    else if(m.op===2){wsOk=true;say('Connected to OBS.');sendObs()}
+    else if(m.op===7&&!m.d.requestStatus.result)say('Connected, but this OBS has no browser sources. Install the official OBS version 28 or newer.')};
+  s.onclose=e=>{if(e.code===4009){wsOk=false;obs.on=false;say('Wrong password. Copy it again from OBS.')}else again('OBS does not answer. Is it open, with the WebSocket server on? Trying again…')};
+}
+const keepObs=()=>{if(db)tx('kv','readwrite',s=>s.put(obs,'obs')).catch(()=>{})};
+$('obs').onclick=()=>{
+  if(server){$('oLink').textContent=new URL('obs-overlay.html',location.href).href.replace('//localhost','//127.0.0.1');return $('obs2Dlg').showModal()}
+  $('oUrl').value=obs.url;$('oPass').value=obs.pass;say(obsMsg);$('obsDlg').showModal()};
+$('oOn').onclick=()=>{let u=$('oUrl').value.trim()||'127.0.0.1:4455';if(!/^wss?:\/\//.test(u))u='ws://'+u;if(!/:\d+$/.test(u))u=u.replace(/\/$/,'')+':4455';$('oUrl').value=u;obs={on:true,url:u,pass:$('oPass').value};keepObs();linkObs()};
+$('oOff').onclick=()=>{sendObs(true);obs.on=false;keepObs();linkObs()};
+$('o2Done').onclick=()=>$('obs2Dlg').close();
+$('oDone').onclick=()=>$('obsDlg').close();
+
+/* ---------- setup ---------- */
+$('mode').onclick=async()=>{setup=!setup;render();
+  if(remote()&&!setup&&last?.show&&last.show!==show.id){holdShow=performance.now()+2000;setTimeout(follow,2100);post('do',{cmd:{do:'show',show:show.id}}).catch(()=>{})}
+  if(!setup||!dirH||busy||allPads().some(p=>live(p.id)))return;
+  try{if(await dirH.requestPermission({mode:'readwrite'})==='granted'){const f=await readHandle(true);if(f)await sync(f,true)}}catch{}};
+$('addTab').onclick=()=>{show.tabs.push({id:uid(),name:`${show.order?'Part':'Tab'} ${show.tabs.length+1}`,pads:[]});tab=show.tabs.length-1;save();render();editTab()};
+$('renTab').onclick=()=>editTab();
+let cur=null;
+const move=(arr,i,by)=>{const j=i+by;if(j<0||j>=arr.length)return i;arr.splice(j,0,arr.splice(i,1)[0]);return j};
+const edited=()=>{save();render()};
+function editPad(id){
+  const p=find(id);cur=id;fillPad(p);
+  if(!$('padDlg').open)$('padDlg').showModal();
+}
+function fillPad(p){                          // also called when another device changes the button
+  if(!$('padDlg').open||document.activeElement!==$('pName'))$('pName').value=p.name;$('kSong').checked=p.kind==='song';$('kSound').checked=p.kind!=='song';
+  $('pVol').value=p.vol;$('volOut').textContent=p.vol+' %';$('pFade').value=p.fade;$('pLoop').checked=p.loop;
+  $('pTab').replaceChildren(...show.tabs.map(t=>{const o=make('option','',t.name);o.value=t.id;return o}));
+  $('pTab').value=show.tabs.find(t=>t.pads.includes(p)).id;paint(p);
+}
+const paint=p=>{$('colors').replaceChildren(...COLORS.map((c,i)=>{const b=make('button');b.style.setProperty('--c',c);b.setAttribute('aria-label',['Red','Orange','Olive','Green','Teal','Blue','Violet','Pink'][i]);b.setAttribute('aria-pressed',p.color===i);b.onclick=()=>{p.color=i;paint(p);edited()};return b}))};
+$('pName').oninput=()=>{const p=find(cur);p.name=$('pName').value.trim()||'Untitled';edited()};
+$('kSong').onchange=$('kSound').onchange=()=>{find(cur).kind=$('kSong').checked?'song':'sound';edited()};
+$('pVol').oninput=()=>{const p=find(cur),r=P.get(cur);p.vol=+$('pVol').value;$('volOut').textContent=p.vol+' %';if(r?.gain&&r.state==='playing')r.gain.gain.setTargetAtTime(p.vol/100,ctx.currentTime,.02)};
+$('pVol').onchange=save;
+$('pFade').onchange=()=>{find(cur).fade=+$('pFade').value;edited()};
+$('pLoop').onchange=()=>{const p=find(cur);p.loop=$('pLoop').checked;const r=P.get(cur);if(r)r.el.loop=p.loop;edited()};
+$('pTab').onchange=()=>{const p=find(cur),a=show.tabs.find(t=>t.pads.includes(p)),b=show.tabs.find(t=>t.id===$('pTab').value);a.pads.splice(a.pads.indexOf(p),1);b.pads.push(p);edited()};
+const nudge=by=>{const a=show.tabs.find(t=>t.pads.some(p=>p.id===cur)).pads;move(a,a.findIndex(p=>p.id===cur),by);edited()};
+$('pPrev').onclick=()=>nudge(-1);$('pNext').onclick=()=>nudge(1);
+$('pListen').onclick=()=>toggle(find(cur));
+$('pRepl').onclick=()=>{$('padDlg').close();pick(cur)};
+$('pDone').onclick=()=>$('padDlg').close();
+$('pDel').onclick=()=>{const p=find(cur),t=show.tabs.find(t=>t.pads.includes(p)),i=t.pads.indexOf(p);$('padDlg').close();release(p.id);t.pads.splice(i,1);hide(p.src);edited();
+  toast(`“${p.name}” deleted.`,()=>{unhide(p.src);t.pads.splice(i,0,p);if(!show.tabs.includes(t))show.tabs.push(t);edited();preload()},false,()=>delFile(p.file))};
+function editTab(){$('tName').value=show.tabs[tab].name;$('tabDlg').showModal();$('tName').select()}
+$('tName').oninput=()=>{show.tabs[tab].name=$('tName').value.trim()||'Untitled';edited()};
+$('tPrev').onclick=()=>{tab=move(show.tabs,tab,-1);edited()};$('tNext').onclick=()=>{tab=move(show.tabs,tab,1);edited()};
+$('tDone').onclick=()=>$('tabDlg').close();
+for(const id of ['tName','pName','sName'])$(id).onkeydown=e=>{if(e.key==='Enter')e.target.closest('dialog').close()};
+$('tDel').onclick=()=>{const t=show.tabs[tab],i=tab;$('tabDlg').close();t.pads.forEach(p=>{release(p.id);hide(p.src)});show.tabs.splice(i,1);if(!show.tabs.length)show.tabs.push({id:uid(),name:'Tab 1',pads:[]});tab=Math.max(0,i-1);edited();preload();
+  toast(`“${t.name}” deleted.`,()=>{t.pads.forEach(p=>unhide(p.src));show.tabs.splice(i,0,t);tab=i;edited();preload()},false,()=>t.pads.forEach(p=>delFile(p.file)))};
+
+/* ---------- show file: one file holding tabs, settings and all audio ---------- */
+const MAGIC='SHOWPLAYER1\n';
+$('exp').onclick=async()=>{
+  try{
+    toast('Packing the show…',null,true);
+    const parts=[],tabs=[];
+    for(const t of show.tabs){const pads=[];for(const p of t.pads){const b=await getFile(p.file);if(!b)throw Error(p.name);parts.push(b);const{id,file,src,fsize,mtime,...rest}=p;pads.push({...rest,size:b.size,type:b.type})}tabs.push({name:t.name,pads})}
+    const head=new TextEncoder().encode(JSON.stringify({name:show.name,order:!!show.order,tabs})),len=new Uint8Array(4);new DataView(len.buffer).setUint32(0,head.length);
+    const n=new Date(),name=`${show.name.replace(/[^\p{L}\p{N} _-]/gu,'').trim()||'show'} ${n.getFullYear()}-${String(n.getMonth()+1).padStart(2,'0')}-${String(n.getDate()).padStart(2,'0')}.show`;
+    const a=make('a');a.href=URL.createObjectURL(new Blob([MAGIC,len,head,...parts],{type:'application/octet-stream'}));a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),60000);
+    toast(`Saved as ${name}. Open it on the other device with “Open show file”.`);
+  }catch{toast('The show could not be saved. One of its audio files is missing.')}
+};
+$('imp').onclick=()=>{$('showFile').value='';$('showFile').click()};
+$('showFile').onchange=()=>$('showFile').files[0]&&openShow($('showFile').files[0]);
+async function openShow(f){
+  if(!quiet1())return;
+  busy=true;const wrote=[];
+  try{
+    const m=MAGIC.length;
+    if(await f.slice(0,m).text()!==MAGIC)throw 'type';
+    const n=new DataView(await f.slice(m,m+4).arrayBuffer()).getUint32(0),head=JSON.parse(await f.slice(m+4,m+4+n).text());
+    let at=m+4+n;const tabs=[],total=head.tabs.reduce((a,t)=>a+t.pads.length,0);let k=0;
+    navigator.storage?.persist?.().catch(()=>{});
+    for(const t of head.tabs){const pads=[];for(const p of t.pads){
+      toast(`Opening ${++k} of ${total}: ${p.name}`,null,true);
+      const size=num(p.size,0,2**40,0);if(at+size>f.size)throw 'short';
+      const blob=new Blob([await f.slice(at,at+size).arrayBuffer()],{type:/^(audio|video)\/[\w.+-]+$/.test(p.type)?p.type:'audio/mpeg'}),file=uid();at+=size;
+      await putFile(file,blob);wrote.push(file);
+      pads.push({...clean(p),id:uid(),file})}
+      tabs.push({id:uid(),name:String(t.name).slice(0,40),pads})}
+    const S=allPads().length||lib.shows.length>1?newShow('',null):show;
+    S.name=freeName(String(head.name||f.name.replace(/\.[^.]*$/,'')).slice(0,60)||'Show');if(tabs.length)S.tabs=tabs;S.order=!!head.order;
+    if(!lib.shows.includes(S))lib.shows.push(S);stamp(S);useShow(S);
+    await pushPads(S);edited();preload();toast(`“${S.name}” opened with ${total} songs and sounds.`);
+  }catch(e){wrote.forEach(delFile);toast(e==='type'?'This is not a show file.':e==='short'?'This show file is incomplete. Copy it again.':'The show file could not be opened. The device storage may be full.')}
+  busy=false;
+}
+
+/* ---------- small things ---------- */
+let toastT=0,toastEnd=null;
+function closeToast(){clearTimeout(toastT);$('toast').hidden=true;const e=toastEnd;toastEnd=null;if(e)e()}
+function toast(text,undo,stay,end,label='Undo'){
+  clearTimeout(toastT);const e=toastEnd;toastEnd=null;if(e)e();
+  const box=$('toast');box.replaceChildren(make('span','',text));box.hidden=false;toastEnd=end||null;
+  if(undo){const b=make('button','',label);b.onclick=()=>{toastEnd=null;box.hidden=true;undo()};box.append(b)}
+  if(!stay)toastT=setTimeout(()=>{box.hidden=true;const e=toastEnd;toastEnd=null;if(e)e()},undo?9000:6000);
+}
+let lock=null;
+const keepAwake=()=>{if(!lock&&navigator.wakeLock&&document.visibilityState==='visible')navigator.wakeLock.request('screen').then(l=>{lock=l;l.onrelease=()=>lock=null}).catch(()=>{})};
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'){if(ctx){keepAwake();if(ctx.state!=='running')ctx.resume().catch(()=>{})}}});
+addEventListener('beforeunload',e=>{if(allPads().some(p=>live(p.id))||busy)e.preventDefault()});
+addEventListener('keydown',e=>{
+  if(e.repeat&&e.target.tagName==='BUTTON'&&(e.key==='Enter'||e.key===' ')){e.preventDefault();return}
+  if(e.repeat||setup||e.ctrlKey||e.metaKey||e.altKey||document.querySelector('dialog[open]')||!/^[0-9]$/.test(e.key))return;
+  const p=show.tabs[tab].pads[(+e.key+9)%10];if(p)tapPad(p);
+});
+
+(async()=>{
+  let warn='';
+  try{db=await openDb();const l=await tx('kv','readonly',s=>s.get('lib')),s=l?null:await tx('kv','readonly',s=>s.get('show'));
+    if(l?.shows?.length)lib=l;else if(s?.tabs?.length)lib={shows:[{...newShow('My show',''),...s}]};
+    show=lib.shows.find(s=>s.id===lib.cur)||lib.shows[0];lib.cur=show.id;for(const S of lib.shows)S.queue=(S.queue||[]).map(e=>typeof e==='string'?{q:uid(),id:e}:e);dirH=(await tx('kv','readonly',s=>s.get('folder')))||null}
+  catch{db=null;warn='This browser window does not keep songs. They are gone when you close it.'}
+  if(framed){$('exp').hidden=$('obs').hidden=true;warn=warn||'Online preview: use the downloaded player for a real show.'}
+  if(db&&navigator.locks)await new Promise(ok=>navigator.locks.request('show-player',{ifAvailable:true},l=>{ok();if(l)return new Promise(()=>{});canSave=false}).catch(ok));
+  if(!canSave)toast('The player is already open in another window. Changes made here are not saved.');
+  const web=/^https?:$/.test(location.protocol)&&!framed;
+  if(web)try{const a=await fetch('api/info',{cache:'no-store'}),i=a.ok&&await a.json();if(i?.showPlayer){server=true;skew=i.now-Date.now();dirH=null;claimAt=(db&&await tx('kv','readonly',s=>s.get('claim')).catch(()=>0))||0}}catch{}
+  $('note').textContent=warn||(web?'':'Songs are stored on this device.');
+  if(web){
+    for(const [rel,href] of [['manifest','manifest.webmanifest'],['apple-touch-icon','icon-180.png'],['icon','icon-192.png']]){const l=make('link');l.rel=rel;l.href=href;document.head.append(l)}
+    navigator.serviceWorker?.register('sw.js').then(()=>navigator.serviceWorker.ready).then(()=>{if(!warn)$('note').textContent=server?serverNote+' Ready to use without a connection.':'Ready to use without internet.'}).catch(()=>{});
+  }
+  try{const o=db&&await tx('kv','readonly',s=>s.get('obs'));if(o){obs=o;if(obs.on&&!framed&&!server)linkObs()}}catch{}
+  render();if(allPads().length)preload();
+  if(await canWrite()){const f=await readHandle(true);if(f)await sync(f,true)}
+  for(const S of lib.shows){delete S.skip;for(const p of padsOf(S))delete p.failed}
+  if(server){if(!warn)$('note').textContent=serverNote;openLive();kick(0)}
+})();
+}
+</script>
+</body>
+</html>

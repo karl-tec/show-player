@@ -1,0 +1,14 @@
+{
+  "name": "show-player",
+  "version": "1.0.0",
+  "private": true,
+  "license": "MIT",
+  "description": "Offline audio player for theatre, dance and live events",
+  "scripts": {
+    "test": "sh tests/run.sh",
+    "package": "python3 tools/make_packages.py"
+  },
+  "devDependencies": {
+    "playwright": "1.63.0"
+  }
+}

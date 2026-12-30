@@ -1,0 +1,21 @@
+const {chromium}=require('playwright'),cp=require('child_process');let n=0,bad=0;const ok=(c,m)=>{n++;if(!c)bad++;console.log(c?'ok  ':'FAIL',m)};const zz=ms=>new Promise(r=>setTimeout(r,ms));
+(async()=>{cp.execSync('mkdir -p q; for i in 1 2 3 4; do ffmpeg -loglevel error -y -f lavfi -i "sine=${i}00:duration=3$i" "q/s$i.mp3"; done; ffmpeg -loglevel error -y -f lavfi -i "sine=900:duration=2" q/ding.mp3');
+const b=await chromium.launch({executablePath:process.env.CHROME||undefined});const c=await b.newContext({viewport:{width:1180,height:760}});const p=await c.newPage();const errs=[];p.on('pageerror',e=>errs.push(e.message));
+await p.goto('file://'+process.env.WORK+'/app/index.html');await p.setInputFiles('#files',['s1','s2','s3','s4','ding'].map(x=>`q/${x}.mp3`));await p.waitForFunction(()=>/5 songs/.test(document.querySelector('#toast').textContent));await zz(500);
+const pad=t=>p.locator('.pad',{hasText:t}),on=async()=>(await p.locator('.pad.on b').allTextContents()).join(),q=async()=>(await p.locator('#qList span').allTextContents()).join(),w=async f=>{const x=await p.locator('#wave').boundingBox();await p.mouse.dblclick(x.x+x.width*f,x.y+30)};
+await p.click('#qMode');await pad('s2').click();await pad('s3').dblclick();await pad('ding').click();await pad('s4').click();await zz(200);
+ok(await q()==='1. s2,2. s3,3. ding,4. s4'&&await on()==='','taps fill the queue, nothing plays: '+await q());
+await p.locator('#qList li').nth(3).locator('button').first().click();ok(await q()==='1. s2,2. s3,3. s4,4. ding','move earlier: '+await q());
+await p.locator('#qList li').nth(2).locator('button').last().click();ok(await q()==='1. s2,2. s3,3. ding','remove: '+await q());await p.screenshot({path:'q1.png'});
+await p.click('#qMode');await pad('s1').dblclick();await zz(600);await p.screenshot({path:'q2.png'});ok(await on()==='s1','first song plays, queue waits');
+await pad('ding').dblclick();await zz(2600);ok(await on()==='s1'&&await q()==='1. s2,2. s3,3. ding','a sound ending does not start the queue');
+await w(.96);await zz(2600);ok(await on()==='s2'&&await q()==='1. s3,2. ding','next starts by itself: '+await on());
+await p.click('#qNext');await zz(800);ok(await on()==='s2','single tap on Start next does nothing');
+await p.dblclick('#qNext');await zz(500);ok(await on()==='s3'&&await q()==='1. ding','Start next: '+await on());
+await pad('s3').dblclick();await zz(600);ok(await on()==='','stopping by hand does not start the next');
+await p.reload();await zz(800);ok(await q()==='1. ding','queue kept after restart');
+await p.click('#qMode');await pad('s4').click();await p.uncheck('#qAuto');await p.click('#qMode');await pad('s1').dblclick();await zz(300);await w(.96);await zz(2600);ok(await on()===''&&await q()==='1. ding,2. s4','with "by itself" off it waits');
+await p.click('#qMode');await p.check('#qAuto');await p.click('#qMode');await p.dblclick('#qNext');await zz(2900);ok(await on()==='s4'&&await p.locator('#queue').isHidden(),'queued sound is followed by the next; empty queue hides');
+await zz(100);await p.dblclick('#stopAll');await zz(500);await p.click('#qMode');for(const x of ['s1','s2','s3'])await pad(x).click();await p.setViewportSize({width:390,height:844});await zz(300);await p.screenshot({path:'q3.png'});ok(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),'phone fits');
+await p.click('#mode');await pad('s1').click();await p.click('#pDel');await zz(200);await p.click('#mode');ok(await q()==='1. s2,2. s3','deleted button leaves the queue');
+console.log('errors',errs,'\n'+n+' checks',bad,'failed');process.exit(bad||errs.length?1:0)})().catch(e=>{console.error(e);process.exit(1)})

@@ -1,0 +1,81 @@
+SHOW PLAYER
+
+Start
+  Unpack this folder, then open show-player.html in Chrome or Edge.
+
+Music folder
+  1. Put songs into the folder "music".
+  2. In the player: Set up > Music folder, and choose the folder "music" (or this whole folder).
+  3. After adding new files, press Set up. The browser may ask for permission first.
+  Songs you add in the player are copied into the folder too.
+
+Other device
+  Copy this whole folder, open show-player.html there and choose the music folder once.
+  In Firefox and Safari the songs load, but changes you make there are not written back to the folder.
+
+Running order
+  Set up > Running order. Paste one line for each part of the show and press Build show.
+  Use the + next to a part to add its songs.
+
+Queue
+  Press "Add to queue" and tap the buttons in the order you want, then "Done adding".
+  When a song ends, the next one starts. Untick "Start next by itself" to start each one yourself
+  with a double tap on "Start next". "Fade to next" blends into the next song over 4 seconds. Stopping or fading a song never starts the next one.
+
+OBS (version 28 or newer; easier with the server, see the end)
+  1. OBS: Tools > WebSocket Server Settings > Enable WebSocket server.
+  2. OBS: Show Connect Info > copy the password.
+  3. Player: Set up > OBS stream > paste the password > Connect.
+  4. OBS: add a Browser source, tick "Local file", choose obs-overlay.html, width 1200, height 240.
+  The overlay shows songs only, not short sounds, and is invisible while nothing plays.
+
+------------------------------------------------------------
+ON YOUR NETWORK (optional)
+
+One computer runs a small server. Every device in the network opens the player in its browser
+and gets the same shows and songs from the folder "music".
+
+Sound comes from
+  One device plays the sound, to begin with the first computer that opens the page. All other devices
+  show the same song, wave, time and queue, and work as remotes: start on the PC, stop on the phone.
+  To change it, press "Sound: ..." next to "Add to queue" on any device and pick another one.
+  After opening or reloading the page, the sound device needs one tap before remotes can start songs.
+
+Before the first start: if you already use the player on this computer, open show-player.html once more
+and choose Set up > Music folder, so that all your shows and songs are really in the folder "music".
+
+Windows
+  1. Install Python once from https://www.python.org/downloads/
+  2. Double click "Start server (Windows).bat" and leave the window open.
+  3. Windows asks about the firewall: allow private networks.
+  4. The window shows the address for the other devices, for example http://192.168.1.20:8080
+  Start with Windows: press Windows+R, type shell:startup, and put a shortcut to the .bat file there.
+
+Raspberry Pi, or an LXC container with Debian or Ubuntu
+  1. Copy this whole folder to it, songs included. From Windows, in a terminal next to the folder:
+       scp -r show-player pi@ADDRESS:
+  2. On the Pi or in the container:
+       cd show-player
+       sudo sh install-linux.sh            (in a container you are usually root: leave out sudo)
+  It then starts by itself after every reboot. Songs are in /opt/show-player/music
+  Update later: copy the new folder over and run the same command again. Songs and shows stay.
+  Give the machine a fixed address in your router, so the link stays the same.
+
+Good to know
+  - Anyone in your network can open the player, change shows and upload songs. Nobody can delete or
+    replace song files through the player.
+    With a password (user name: show):
+      Windows:  add  --password YOURPASSWORD  behind  server.py  in the .bat file (twice)
+      Linux:    sudo SHOW_PLAYER_PASSWORD=YOURPASSWORD sh install-linux.sh
+    Never open the port in your router to the internet.
+  - The sound device also stores the songs, so it keeps playing if the network drops. Open the page there
+    some minutes before the show and do not reload it without a connection. Remotes store nothing.
+  - Turn off the automatic screen lock on tablets and phones; over a network address the browser
+    does not let the player do that.
+  - All devices show the same shows, parts, buttons, settings and queue. Changes appear within seconds.
+    Several people can change a show at the same time. If two devices change the very same thing
+    (for example the name of one button), the change that reaches the server last counts.
+  - A device without connection keeps its changes and shares them when it is back.
+  - After an update: restart the server and reload the page once on every device, before changing anything.
+  - OBS: add a Browser source with the address  http://ADDRESS:8080/obs-overlay.html  (Local file unticked).
+    No password or WebSocket setting is needed this way.

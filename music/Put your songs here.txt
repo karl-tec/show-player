@@ -1,0 +1,12 @@
+Songs placed directly in this folder belong to the show "My show".
+Every folder in here is a show of its own. A folder inside a show becomes a part (or tab).
+
+  music/
+    Opening.mp3                     -> My show
+    Christmas/                      -> show "Christmas"
+      Bell.mp3
+      First Dance/                  -> part "First Dance" in that show
+        Waltz.mp3
+
+The player writes a file "show-settings.json" next to the songs. It keeps the
+running order, names, colours and volumes, so please leave it there.
