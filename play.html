@@ -1,0 +1,258 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Show</title>
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#221f29">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-180.png">
+<!-- A page for phones: the sound buttons of each part, and below them its mics. The sound comes from the device chosen in the player.
+     Nothing in the show can be changed here. Under the address /view the same page only shows: nothing can be started or stopped. -->
+<style>
+:root{color-scheme:dark;--bg:#17151c;--deck:#221f29;--line:#3d3848;--ink:#f6f3f8;--dim:#b3abbe;--hot:#ff6f5e}
+*{box-sizing:border-box;min-width:0}[hidden]{display:none!important}
+html,body{height:100%;margin:0}
+body{display:flex;flex-direction:column;background:var(--bg);color:var(--ink);font:17px/1.35 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;font-variant-numeric:tabular-nums;overflow:hidden;-webkit-tap-highlight-color:transparent;padding:env(safe-area-inset-top,0px) env(safe-area-inset-right,0px) 0 env(safe-area-inset-left,0px)}
+button{font:inherit;color:inherit;cursor:pointer;touch-action:manipulation;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+:focus-visible{outline:3px solid #fff;outline-offset:2px}
+.btn{flex:none;min-height:48px;padding:8px 16px;border:1px solid var(--line);border-radius:8px;background:var(--bg)}
+.btn.armed{background:var(--hot);border-color:var(--hot);color:#17151c}
+.bar{display:flex;flex:none;align-items:center;gap:10px;min-height:64px;padding:8px 12px;background:var(--deck)}
+.bar b{flex:none;padding:3px 10px;border-radius:6px;background:var(--hot);color:#17151c}
+.bar span{flex:1;font-size:19px;font-weight:650;line-height:1.2;overflow-wrap:anywhere}
+.bar strong{flex:none;font-size:26px}
+#state{margin:0;padding:10px 12px;background:var(--hot);color:#17151c;font-weight:650}
+#tabs{display:flex;flex:none;gap:8px;overflow-x:auto;scrollbar-width:none;padding:10px 12px;border-block:1px solid var(--line)}
+#tabs button{display:flex;align-items:center;gap:8px;flex:none;max-width:70vw;min-height:48px;padding:6px 16px;border:1px solid var(--line);border-radius:10px;background:none;line-height:1.2;text-align:left}
+#tabs [aria-selected=true]{background:var(--ink);border-color:var(--ink);color:#17151c;font-weight:650}
+#tabs .now::after{content:"Live";flex:none;padding:1px 7px;border-radius:6px;background:var(--hot);color:#17151c;font-size:14px;font-weight:700}
+#only{flex:none;margin:0;padding:6px 12px 0;color:var(--dim);font-size:15px}
+#page{flex:1;overflow-y:auto}
+#note{margin:12px 12px 0;padding:12px 14px;border:1px solid var(--line);border-radius:10px;background:var(--deck);font-size:19px;white-space:pre-line;overflow-wrap:anywhere}
+#pads{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));grid-auto-rows:minmax(116px,max-content);align-content:start;gap:12px;padding:14px 12px}
+#pads p{grid-column:1/-1;color:var(--dim);margin:6px 0}
+#box{padding:0 12px calc(16px + env(safe-area-inset-bottom,0px))}
+#box section{padding:14px 0;border-top:1px solid var(--line)}
+#box h1{margin:0 0 6px;font-size:22px;line-height:1.2;overflow-wrap:anywhere}
+#box h1 small{display:block;font-size:16px;font-weight:650;color:var(--dim)}
+#box .prep h1 small{color:var(--hot)}
+#box h2{margin:12px 0 2px;font-size:16px;font-weight:650;color:var(--dim)}
+#box p{margin:0;color:var(--dim)}
+#box dl{margin:0}#box dl div{display:grid;grid-template-columns:2fr 3fr;gap:12px;padding:6px 0}
+#box dt{color:var(--dim)}#box dd{margin:0;font-size:20px;font-weight:650;line-height:1.2;overflow-wrap:anywhere}
+#box dd small{display:block;margin-top:2px;font-size:16px;font-weight:400;color:var(--dim)}#box dd small.hot{color:var(--hot)}
+@media(min-width:700px){#page{display:grid;grid-template-columns:3fr 2fr;align-content:start}#page.alone{display:block}#note{grid-column:1/-1}#box section:first-child{border:0}}
+.pad{position:relative;overflow:hidden;display:flex;flex-direction:column;justify-content:space-between;gap:8px;text-align:left;border:0;border-radius:12px;padding:14px;background:var(--c);color:#fff}
+.pad>*{position:relative}
+.pad b{font-size:20px;line-height:1.15;font-weight:650;overflow-wrap:anywhere;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
+.pad span{display:flex;justify-content:space-between;align-items:baseline;gap:8px;font-size:15px}
+.pad i{position:absolute;inset:0;background:#fff;opacity:0;transform-origin:0 0;transform:scaleX(0)}
+.pad.on{background:color-mix(in srgb,var(--c) 45%,#fff);color:#17151c;box-shadow:0 0 0 4px #fff}
+.pad.on i{opacity:.6}
+.pad.on .time{font-size:26px;font-weight:700;line-height:1}
+.pad.tapped{box-shadow:0 0 0 4px var(--hot)}
+#playing{border-top:1px solid var(--line);padding-bottom:calc(8px + env(safe-area-inset-bottom,0px))}
+#toast{position:fixed;left:12px;right:12px;bottom:calc(90px + env(safe-area-inset-bottom,0px));padding:12px 16px;border-radius:10px;background:var(--ink);color:#17151c;box-shadow:0 8px 30px #000a;z-index:5}
+</style>
+</head>
+<body>
+<p id="state" role="status" hidden></p>
+<section id="live" class="bar" aria-label="Live part" hidden><b>Live</b><span></span><button id="back" class="btn">Show</button></section>
+<div id="tabs" role="tablist" aria-label="Parts" hidden></div>
+<p id="only" hidden>Only for viewing</p>
+<main id="page"><p id="note" hidden></p><div id="pads"><p>Waiting for the player…</p></div><div id="box" hidden></div></main>
+<section id="playing" class="bar" aria-label="Playing now" hidden><span></span><strong></strong><button id="stop" class="btn">Stop all</button></section>
+<div id="toast" role="status" hidden></div>
+<script>
+{
+'use strict';
+const DE={
+"Live part":"Live-Teil",
+"Parts":"Teile",
+"Playing now":"Läuft gerade",
+"Live":"Live",
+"Now":"Jetzt",
+"Show":"Zeigen",
+"Stop all":"Alles stoppen",
+"Tap again":"Nochmal tippen",
+"Waiting for the player…":"Warte auf den Player …",
+"The phone page is switched off in the settings of the player.":"Die Handyseite ist in den Einstellungen des Players ausgeschaltet.",
+"There is no show yet.":"Es gibt noch keine Show.",
+"No sounds in this part.":"Keine Lieder in diesem Teil.",
+"Take over from":"Übernehmen von",
+"Last worn by":"Zuletzt bei",
+" after this part":" nach diesem Teil",
+" after part {}":" nach Teil {}",
+"open":"offen",
+"Only for viewing":"Nur zum Ansehen",
+"This page is only for viewing. Nothing can be started or stopped here.":"Diese Seite ist nur zum Ansehen. Hier lässt sich nichts starten oder stoppen.",
+"No mics in this part.":"Keine Mikros in diesem Teil.",
+"Mics now":"Mikros jetzt",
+"Mics of this part":"Mikros in diesem Teil",
+"Hand out now for":"Jetzt austeilen für",
+"Next mics":"Nächste Mikros",
+"Tap again to stop":"Nochmal tippen: Stopp",
+"Tap again to start":"Nochmal tippen: Start",
+"Starting…":"Startet …",
+"Fading out":"Blendet aus",
+"Repeats":"Wiederholt",
+"Sound":"Geräusch",
+"Remote control is switched off in the settings of the player. This page only shows what is playing.":"Die Fernbedienung ist in den Einstellungen des Players ausgeschaltet. Diese Seite zeigt nur, was läuft.",
+"The device that plays the sound is not connected. Open the player there.":"Das Gerät, das den Ton abspielt, ist nicht verbunden. Öffne dort den Player.",
+"No connection to the server.":"Keine Verbindung zum Server.",
+"This page needs the server version of the show player.":"Diese Seite braucht die Server-Version des Show Players."};
+let L=null;
+const VIEW=/\/view$/.test(location.pathname);
+const tr=(s,...v)=>{const k=s.raw?s.join('{}'):s,t=L?.[k]??k;let i=0;return s.raw&&v.length?t.replace(/\{(\d?)\}/g,(_,n)=>v[n===''?i++:+n]):t};
+const $=id=>document.getElementById(id),make=(tag,cls,text)=>{const e=document.createElement(tag);if(cls)e.className=cls;if(text!=null)e.textContent=text;return e};
+const COLORS=['#a3324a','#a8501c','#7a6a12','#2f7247','#1c6f7a','#2f5fb3','#6a4bb8','#9a3a8f'],TAP=500;
+const fmt=s=>{s=Math.max(0,s|0);const h=s/3600|0,m=(s%3600)/60|0,x=String(s%60).padStart(2,'0');return h?`${h}:${String(m).padStart(2,'0')}:${x}`:`${m}:${x}`},up=s=>fmt(Math.ceil(s-.02));
+let docs=new Map(),show=null,open=null,cue=null,now=null,got=0,options={},heard=false,loaded=false;
+const on=k=>(show?.own&&k in show.own?show.own[k]:options[k]?.on)!==false;      // a show can have its own switches
+const fixed=[[$('live'),'Live part'],[$('tabs'),'Parts'],[$('playing'),'Playing now']];
+function language(){L=options.de?.on===true?DE:null;document.documentElement.lang=L?'de':'en';for(const [e,k] of fixed)e.setAttribute('aria-label',tr(k));$('back').textContent=tr('Show');$('only').textContent=tr('Only for viewing');if(!loaded)$('pads').firstChild.textContent=tr('Waiting for the player…')}
+try{options=JSON.parse(localStorage.options||'{}');language()}catch{}
+
+/* ---------- what is playing on the sound device ---------- */
+const playing=()=>now&&show&&now.show===show.id?now.all||[]:[];
+const live=src=>playing().find(x=>x.src===src);
+const timeOf=(p,x)=>{const t=x.t+(x.moving?(performance.now()-got)/1000:0);return p.loop?t%p.dur:Math.min(t,p.dur)};
+const pads=()=>show?show.tabs.flatMap(t=>t.pads):[];
+const livePart=()=>cue&&show&&cue.show===show.id?cue.part:null;
+
+/* ---------- the show as it is on the server ---------- */
+let loading=false,again=false,retry=0;
+async function load(){
+  if(loading){again=true;return}
+  loading=true;clearTimeout(retry);
+  try{do{again=false;
+    const a=await fetch('api/files',{cache:'no-store'});if(!a.ok)throw 0;
+    const next=new Map();
+    for(const [path,,,tag] of await a.json()){
+      if(!/^([^/]+\/)?show-settings\.json$/.test(path))continue;
+      let d=docs.get(path);
+      if(d?.tag!==tag){const r=await fetch('music/'+path.split('/').map(encodeURIComponent).join('/'),{cache:'no-store'});if(!r.ok)continue;d={tag,...await r.json()}}
+      if(d.tag&&!d.ready){d.ready=true;for(const t of d.tabs||[])for(const p of t.pads){const a=Math.min(p.from||0,Math.max(0,p.dur-.2)),b=p.to>a&&p.to<p.dur?p.to:p.dur;p.dur=b-a}}      // cropped songs
+      if(Array.isArray(d.tabs))next.set(path,d);
+    }
+    docs=next;loaded=true;
+  }while(again);pick()}
+  catch{retry=setTimeout(load,3000)}
+  loading=false;
+}
+function pick(){
+  const all=[...docs.values()].filter(d=>!d.removed),id=now?.show||cue?.show,was=show?.id;
+  show=all.find(d=>d.id===id)||all.find(d=>d.id===was)||all.find(d=>d.tabs.some(t=>t.pads.length))||all[0]||null;
+  if(show&&(show.id!==was||!show.tabs.some(t=>t.id===open)))open=(show.tabs.find(t=>t.id===livePart())||show.tabs[0])?.id;
+  draw();
+}
+
+/* ---------- drawing ---------- */
+let armed=null,armT=0,calm=0,calmKey=null,pend=null,shown=null,finger=false,late=false;
+for(const e of ['pointerdown'])addEventListener(e,()=>finger=true,true);
+for(const e of ['pointerup','pointercancel','blur'])addEventListener(e,()=>{finger=false;if(late)setTimeout(draw,80)},true);
+const title=(t,i)=>(show.order?`${i+1}. `:'')+t.name;
+function draw(){
+  if(finger){late=true;return}late=false;                                  // never redraw in the middle of a tap
+  $('only').hidden=!VIEW||!on('phones')||!show;
+  const off=!on('phones'),part=livePart(),i=show?show.tabs.findIndex(t=>t.id===part):-1;
+  $('live').hidden=off||i<0;$('tabs').hidden=off||!show||show.tabs.length<2;
+  if(off||!show){$('playing').hidden=$('box').hidden=$('note').hidden=true;return $('pads').replaceChildren(make('p','',off?tr('The phone page is switched off in the settings of the player.'):loaded?tr('There is no show yet.'):tr('Waiting for the player…')))}
+  if(i>=0){$('live').querySelector('b').textContent=on('live')?tr('Live'):tr('Now');$('live').querySelector('span').textContent=title(show.tabs[i],i);$('back').hidden=open===part}
+  $('tabs').replaceChildren(...show.tabs.map((t,k)=>{const b=make('button',k===i&&on('live')?'now':'',title(t,k));b.setAttribute('role','tab');b.setAttribute('aria-selected',t.id===open);b.onclick=()=>{open=t.id;draw()};return b}));
+  const T=show.tabs.find(t=>t.id===open)||show.tabs[0];
+  $('pads').replaceChildren(...(T.pads.length?T.pads.map(p=>{
+    const b=make(VIEW?'div':'button','pad'),s=make('span');b.dataset.src=p.src;b.style.setProperty('--c',COLORS[p.color]||COLORS[0]);
+    s.append(make('span','hint'),make('span','time'));b.append(make('i'),make('b','',p.name),s);b.onclick=VIEW?()=>toast(tr('This page is only for viewing. Nothing can be started or stopped here.')):()=>tap(p);return b}):[make('p','',tr('No sounds in this part.'))]));
+  $('note').hidden=!on('notes')||!T.note;$('note').textContent=T.note||'';
+  drawMics(show.tabs.indexOf(T),i);
+  if(shown!==T.id){shown=T.id;$('page').scrollTop=0;const b=$('tabs').querySelector('[aria-selected=true]');if(b)$('tabs').scrollLeft=b.offsetLeft-($('tabs').clientWidth-b.offsetWidth)/2}
+  tick();
+}
+/* the mics of part j as seen from part i: from whom to take one, and when it gets free (same rules as in the player) */
+const low=v=>String(v||'').trim().toLowerCase();
+function micView(j,i){
+  const held=new Map();
+  for(let k=0;k<j;k++)for(const g of show.tabs[k].mics||[])for(const m of g.list)if(m.who)held.set(low(m.mic),{who:m.who,k});
+  return(show.tabs[j].mics||[]).map(g=>({name:g.name,rows:g.list.map(m=>{
+    const h=held.get(low(m.mic)),row={mic:m.mic,who:m.who,note:'',hot:false};
+    if(h&&m.who&&m.mic&&low(h.who)!==low(m.who)&&(j!==i||h.k===i)){row.hot=h.k>=i;row.note=`${row.hot?tr('Take over from'):tr('Last worn by')} ${h.who}${h.k<i||h.k===j?'':h.k===i?tr(' after this part'):tr` after part ${h.k+1}`}`}
+    if(m.who)held.set(low(m.mic),{who:m.who,k:j});return row})}));
+}
+function drawMics(i,liveAt){
+  const T=show.tabs,any=on('mics')&&T.some(t=>t.mics?.length||t.prep);$('box').hidden=!any;$('page').classList.toggle('alone',!any);if(!any)return;
+  const block=(cls,label,j)=>{
+    const s=make('section',cls),h=make('h1','',j===i?'':title(T[j],j)),groups=micView(j,i);h.prepend(make('small','',label));s.append(h);
+    if(!groups.length)s.append(make('p','',tr('No mics in this part.')));
+    for(const g of groups){if(g.name)s.append(make('h2','',g.name));const dl=make('dl');
+      for(const m of g.rows){const d=make('div'),dd=make('dd','',m.who||tr('open'));if(m.note)dd.append(make('small',m.hot?'hot':'',m.note));d.append(make('dt','',m.mic),dd);dl.append(d)}
+      s.append(dl)}
+    return s};
+  const out=[block('',i===liveAt?tr('Mics now'):tr('Mics of this part'),i)];
+  const p=cue?.show===show.id&&cue.preps?.length===T.length?cue.preps[i]:T[i].prep?T.findIndex((t,j)=>j>i&&low(t.name)===low(T[i].prep)):-1;
+  const next=T.findIndex((t,j)=>j>i&&t.mics?.length);
+  if(p>i)out.push(block('prep',tr('Hand out now for'),p));
+  if(next>0&&next!==p)out.push(block('',tr('Next mics'),next));
+  $('box').replaceChildren(...out);
+}
+function tick(){
+  if(!show||$('tabs').hidden&&!on('phones'))return;
+  for(const b of document.querySelectorAll('.pad')){
+    const p=pads().find(p=>p.src===b.dataset.src);if(!p)continue;const x=live(p.src),t=x?timeOf(p,x):0,tapped=armed===p.src;
+    b.classList.toggle('on',!!x);b.classList.toggle('tapped',tapped);
+    const h=tapped?(x?tr('Tap again to stop'):tr('Tap again to start')):pend===p.src&&!x?tr('Starting…'):x?.state==='fading'?tr('Fading out'):p.loop?tr('Repeats'):p.kind==='sound'?tr('Sound'):'',time=up(p.dur-t);
+    const H=b.querySelector('.hint'),M=b.querySelector('.time');if(H.textContent!==h)H.textContent=h;if(M.textContent!==time)M.textContent=time;
+    b.querySelector('i').style.transform=`scaleX(${x&&p.dur?t/p.dur:0})`;
+  }
+  const list=playing().map(x=>[pads().find(p=>p.src===x.src),x]).filter(([p])=>p).sort(([a],[b])=>(b.kind==='song')-(a.kind==='song'));
+  $('playing').hidden=!list.length;if(!VIEW){$('stop').classList.toggle('armed',armed==='#stop');$('stop').textContent=armed==='#stop'?tr('Tap again'):tr('Stop all')}
+  if(list.length){const [p,x]=list[0];$('playing').querySelector('span').textContent=p.name+(list.length>1?` +${list.length-1}`:'');$('playing').querySelector('strong').textContent=up(p.dur-timeOf(p,x))}
+}
+(function loop(){if(playing().length)tick();requestAnimationFrame(loop)})();
+if(VIEW)$('stop').remove();
+$('back').onclick=()=>{open=livePart();draw()};
+
+/* ---------- double tap, then a message to the sound device ---------- */
+function twice(key,act){
+  const t=performance.now();if(t<calm&&key===calmKey)return;
+  if(armed===key&&t-armT<TAP){armed=null;calm=t+450;calmKey=key;act();tick();return}
+  armed=key;armT=t;tick();setTimeout(()=>{if(armed===key&&performance.now()-armT>=TAP-20){armed=null;tick()}},TAP);
+}
+const tap=p=>twice(p.src,()=>{const x=live(p.src);if(!x){pend=p.src;setTimeout(()=>{if(pend===p.src){pend=null;tick()}},4000)}send({do:x?'stop':'start',src:p.src})});
+if(!VIEW)$('stop').onclick=()=>twice('#stop',()=>send({do:'stopall'}));
+function send(c){
+  if(VIEW)return;
+  const no=t=>{pend=null;tick();toast(t)};
+  if(!on('remote'))return no(tr('Remote control is switched off in the settings of the player. This page only shows what is playing.'));
+  fetch('api/do',{method:'POST',headers:{'X-Show-Player':'1'},body:JSON.stringify({who:'play',cmd:{...c,show:show.id}})}).then(a=>{if(!a.ok)no(tr('The device that plays the sound is not connected. Open the player there.'))},()=>no(tr('No connection to the server.')));
+}
+let toastT=0;
+function toast(t){clearTimeout(toastT);$('toast').textContent=t;$('toast').hidden=false;toastT=setTimeout(()=>$('toast').hidden=true,5000)}
+
+/* ---------- news from the server ---------- */
+const state=t=>{$('state').hidden=!t;$('state').textContent=t};
+let es=null,changeT=0;
+function connect(){
+  es?.close();es=new EventSource('api/live');
+  es.onopen=()=>{state('');load()};
+  es.onmessage=e=>{const old=now;now=JSON.parse(e.data);got=performance.now();if(pend&&live(pend))pend=null;
+    if(now.show&&now.show!==show?.id)docs.size?pick():load();if(now.show&&!docs.size)load();
+    if((old?.all||[]).length!==(now.all||[]).length||playing().length)tick()};
+  es.addEventListener('cue',e=>{const was=livePart(),along=open===was||!heard;cue=JSON.parse(e.data);heard=true;
+    if(cue.show!==show?.id)return pick();
+    if(along&&show.tabs.some(t=>t.id===cue.part))open=cue.part;draw()});      // whoever looks at the live part moves along
+  es.addEventListener('options',e=>{options=JSON.parse(e.data);try{localStorage.options=e.data}catch{}language();draw()});
+  es.addEventListener('say',e=>{if(VIEW)return;if(pend){pend=null;tick()}toast(JSON.parse(e.data))});
+  es.addEventListener('change',()=>{clearTimeout(changeT);changeT=setTimeout(load,150)});
+  es.onerror=()=>{state(tr('No connection to the server.'));now=null;tick();if(es.readyState===2)setTimeout(connect,3000)};
+}
+if(/^https?:$/.test(location.protocol)){connect();
+  let away=0;document.addEventListener('visibilitychange',()=>{if(document.hidden)away=Date.now();else if(Date.now()-away>3000)connect()})}      // phones cut the connection in the pocket
+else{state(tr('This page needs the server version of the show player.'));$('pads').replaceChildren()}
+}
+</script>
+</body>
+</html>

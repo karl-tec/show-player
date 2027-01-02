@@ -41,7 +41,7 @@ const up=s=>fmt(Math.ceil(s-.02));
 let song=null, peaks=null, key='', at=0, base=0;
 function take(d){
   const now=performance.now();
-  if(!d||!d.on){song=null;$('box').classList.remove('on');return}
+  if(!d||!d.on||d.obs===false){song=null;$('box').classList.remove('on');return}
   if(d.peaks!==key){key=d.peaks;peaks=d.peaks?Uint8Array.from(atob(d.peaks),c=>c.charCodeAt(0)):null}
   const guess=base+(now-at)/1000;
   // small differences are message delay: keep running smoothly instead of jumping

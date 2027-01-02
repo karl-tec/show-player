@@ -10,6 +10,7 @@ import argparse, base64, hashlib, hmac, ipaddress, json, os, queue, re, socket, 
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import parse_qs, unquote, urlsplit
+from showtext import ShowTexts
 
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parent
@@ -19,9 +20,12 @@ TYPES = {'.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.png': 
          '.aif': 'audio/aiff', '.aiff': 'audio/aiff', '.webm': 'audio/webm'}
 AUDIO = {'.mp3', '.wav', '.m4a', '.mp4', '.aac', '.ogg', '.oga', '.opus', '.flac', '.aif', '.aiff', '.webm'}
 SETTINGS = 'show-settings.json'
+OPTIONS = 'player-settings.json'                        # which features are switched on, the same for all devices
 PAGES = {'/': ROOT / 'show-player.html', '/index.html': ROOT / 'show-player.html', '/show-player.html': ROOT / 'show-player.html',
-         '/obs-overlay.html': ROOT / 'obs-overlay.html', '/sw.js': HERE / 'sw.js', '/manifest.webmanifest': HERE / 'manifest.webmanifest',
+         '/obs-overlay.html': ROOT / 'obs-overlay.html', '/obs-mics.html': ROOT / 'obs-mics.html',
+         '/play': ROOT / 'play.html', '/play.html': ROOT / 'play.html', '/view': ROOT / 'play.html', '/sw.js': HERE / 'sw.js', '/manifest.webmanifest': HERE / 'manifest.webmanifest',
          '/icon-180.png': HERE / 'icon-180.png', '/icon-192.png': HERE / 'icon-192.png', '/icon-512.png': HERE / 'icon-512.png'}
+PAGE_KINDS = {'/obs-overlay.html': 'song', '/obs-mics.html': 'mics', '/play': 'play', '/play.html': 'play', '/view': 'play'}
 MAX_AUDIO, MAX_SETTINGS, MAX_NOW = 2 * 1024**3, 20 * 1024**2, 64 * 1024
 BAD_NAME = re.compile(r'[\\/:*?"<>|\x00-\x1f\x7f]|^\.|[. ]$|^(con|prn|aux|nul|com\d|lpt\d)(\.|$)', re.I)
 HOME_NAMES = ('.local', '.lan', '.home', '.internal', '.home.arpa', '.box', '.localdomain')
@@ -31,6 +35,10 @@ class Live:
     """Connects the open pages: one device makes the sound, the others show the same and send it commands."""
     def __init__(self):
         self.lock, self.data, self.at, self.clients = threading.Lock(), {'on': False}, 0.0, {}
+        self.pages = {}                                 # open pages for OBS and phones: queue -> kind
+        self.options, self.options_file = {}, None
+        self.text = {}                                  # mistakes in the text files of the shows
+        self.cue = None                                 # the mic list of the part on stage
         self.main = None                                # {'who', 'name', 'at'}: the device the sound comes from
         self.born = time.monotonic()
 
@@ -49,7 +57,8 @@ class Live:
     def _role(self):
         devices = {d['who']: d for d in self.clients.values() if d}
         main = dict(self.main, online=self._online(self.main['who'])) if self.main else None
-        self._send('role', {'main': main, 'devices': list(devices.values()), 'now': int(time.time() * 1000)})
+        pages = {k: sum(p == k for p in self.pages.values()) for k in set(PAGE_KINDS.values())}
+        self._send('role', {'main': main, 'devices': list(devices.values()), 'pages': pages, 'now': int(time.time() * 1000)})
 
     def _first(self):
         """To begin with, the sound comes from the first computer. After a restart, the device that had it may come back first."""
@@ -64,19 +73,29 @@ class Live:
         self._send('', self.data)
 
     # ---- called by requests
-    def join(self, dev):
+    def join(self, dev, page=None):
         q = queue.Queue(200)
         with self.lock:
             self.clients[q] = dev
             q.put(('', self.data))
+            if self.options:
+                q.put(('options', self.options))
+            if self.text.get('problems'):
+                q.put(('texts', self.text))
+            if self.cue:
+                q.put(('cue', self.cue))
+            if page:
+                self.pages[q] = page
             if dev:
                 self._first()
+            if dev or page:
                 self._role()
         return q
 
     def leave(self, q):
         with self.lock:
-            if self.clients.pop(q, None):
+            dev, page = self.clients.pop(q, None), self.pages.pop(q, None)
+            if dev or page:
                 self._role()
 
     def bye(self, who):
@@ -117,6 +136,45 @@ class Live:
                 self.data, self.at = data, time.monotonic()
                 self._send('', data)
 
+    def put_cue(self, who, data):
+        with self.lock:
+            if self.main and self.main['who'] == who:
+                self.cue = data
+                self._send('cue', data)
+
+    @staticmethod
+    def clean_options(raw):
+        out = {}
+        for k, v in list(raw.items())[:50]:
+            if isinstance(v.get('on'), bool):
+                out[str(k)[:20]] = o = {'on': v['on'], 'at': min(int(v['at']), int(time.time() * 1000) + 5000)}
+                if 'v' in v:                                # the main volume
+                    o['v'] = max(0, min(100, int(v['v'])))
+        return out
+
+    def load_options(self, path):
+        self.options_file = path
+        try:
+            self.options = self.clean_options(json.loads(path.read_text(encoding='utf-8')))
+        except (OSError, ValueError, AttributeError, KeyError, TypeError):
+            pass
+
+    def set_options(self, new):
+        """The newest change of each switch counts, whichever device sends it first."""
+        new = self.clean_options(new)
+        with self.lock:
+            fresh = {k: v for k, v in new.items() if k not in self.options or v['at'] > self.options[k]['at']}
+            if fresh:
+                self.options = {**self.options, **fresh}
+                try:
+                    temp = self.options_file.with_name('.' + OPTIONS)
+                    temp.write_text(json.dumps(self.options), encoding='utf-8')
+                    os.replace(temp, self.options_file)
+                except OSError as e:
+                    print('Could not write', self.options_file, '-', e, flush=True)
+            if fresh or new != self.options:
+                self._send('options', self.options)
+
     def command(self, cmd):
         with self.lock:
             if not self.main or not self._online(self.main['who']):
@@ -124,10 +182,20 @@ class Live:
             self._send('do', dict(cmd, at=int(time.time() * 1000)), self.main['who'])
             return True
 
+    def check(self, who, data):
+        with self.lock:
+            if self.main and self.main['who'] == who:
+                self._send('check', data)
+
     def say(self, who, text):
         with self.lock:
             if self.main and self.main['who'] == who:
                 self._send('say', text)
+
+    def texts(self, data):
+        with self.lock:
+            self.text = {'problems': data['problems']}
+            self._send('texts', data)
 
     def changed(self):
         with self.lock:
@@ -181,11 +249,14 @@ class Versions:
 
 def listing(srv):
     root, out, now = srv.music, [], time.monotonic()
+    old = (root / SETTINGS).exists()                    # a show without a folder: only until the server could move it
     for folder, dirs, files in os.walk(root):
         rel = Path(folder).relative_to(root)
         dirs[:] = sorted(d for d in dirs if not d.startswith('.')) if len(rel.parts) < 5 else []
         for name in files:
             if name.startswith('.') or (name != SETTINGS and Path(name).suffix.lower() not in AUDIO):
+                continue
+            if not rel.parts and not old:               # loose songs get a folder first
                 continue
             try:
                 st = os.stat(os.path.join(folder, name))
@@ -265,7 +336,7 @@ class Handler(BaseHTTPRequestHandler):
             except OSError:
                 return self.fail(404, 'File missing next to the server')
         if path == '/api/info':
-            return self.answer(200, {'showPlayer': 1, 'now': int(time.time() * 1000)})
+            return self.answer(200, {'showPlayer': 1, 'now': int(time.time() * 1000), 'lan': next(iter(addresses()), '')})
         if path == '/api/files':
             return self.answer(200, listing(self.server))
         if path == '/api/live':
@@ -326,7 +397,7 @@ class Handler(BaseHTTPRequestHandler):
         self.close_connection = True
         self.wfile.write(b'retry: 1000\n\n')
         self.server.live.expire()
-        q = self.server.live.join(dev)
+        q = self.server.live.join(dev, PAGE_KINDS.get(urlsplit(self.headers.get('Referer', '')).path))
         try:
             while True:
                 try:
@@ -360,7 +431,7 @@ class Handler(BaseHTTPRequestHandler):
         if not self.allowed():
             return
         path, live = urlsplit(self.path).path, self.server.live
-        if path not in ('/api/now', '/api/do', '/api/main', '/api/ready', '/api/say', '/api/bye'):
+        if path not in ('/api/now', '/api/cue', '/api/options', '/api/do', '/api/main', '/api/ready', '/api/check', '/api/say', '/api/bye'):
             return self.fail(404, 'Not found')
         n = self.length(MAX_NOW)
         if n is None:
@@ -370,6 +441,10 @@ class Handler(BaseHTTPRequestHandler):
             who = str(msg['who'])[:40]
             if path == '/api/now':
                 live.put(who, dict(msg['data']))
+            elif path == '/api/cue':
+                live.put_cue(who, dict(msg['data']))
+            elif path == '/api/options':
+                live.set_options(dict(msg['options']))
             elif path == '/api/do':
                 if not live.command(dict(msg['cmd'])):
                     return self.answer(409, {})         # the sound device is not there
@@ -377,11 +452,13 @@ class Handler(BaseHTTPRequestHandler):
                 live.choose(who, int(msg['at']), str(msg.get('name') or 'Device')[:40])
             elif path == '/api/ready':
                 live.ready(who, bool(msg['ready']))
+            elif path == '/api/check':
+                live.check(who, dict(msg['data']))
             elif path == '/api/say':
                 live.say(who, str(msg['text'])[:300])
             else:
                 live.bye(who)
-        except (ValueError, KeyError, TypeError):
+        except (ValueError, KeyError, TypeError, AttributeError):
             return self.fail(400, 'Not understood')
         self.answer(200, {})
 
@@ -493,19 +570,27 @@ def main():
     try:
         srv = Server((a.bind, a.port), Handler)
     except OSError as e:
-        sys.exit(f'Port {a.port} cannot be used ({e.strerror}). Is the server running already? Otherwise try --port 8090')
+        sys.exit(f'Port {a.port} cannot be used ({e.strerror}). Is the server running already? Otherwise try --port 8091')
     srv.music, srv.password, srv.live, srv.write_lock = a.music.resolve(), a.password, Live(), threading.Lock()
+    srv.live.load_options(srv.music / OPTIONS)
     srv.versions, srv.uploads = Versions(), {}
     srv.names = {n.lower() for n in a.allow_host}
-    print('Show player is running. Keep this window open.\n')
-    print(f'  On this computer:   http://localhost:{a.port}')
+    de = srv.live.options.get('de', {}).get('on')
+    say = lambda en, german: german if de else en
+    texts = ShowTexts(srv, listing, music_path, ROOT / 'examples', AUDIO)
+    texts.loose(True)                                   # before anybody can open a song
+    threading.Thread(target=texts.run, daemon=True).start()
+    print(say('Show player is running. Keep this window open.', 'Der Show Player läuft. Lass dieses Fenster offen.') + '\n')
+    print(say('  On this computer:   ', '  Auf diesem Computer: ') + f'http://localhost:{a.port}')
     for ip in addresses():
-        print(f'  On your network:    http://{ip}:{a.port}')
-    print(f'\n  Music folder:       {srv.music}\n  Password:           {"on (user name: show)" if a.password else "off, anyone on your network can open it"}', flush=True)
+        print(say('  On your network:    ', '  In deinem Netzwerk:  ') + f'http://{ip}:{a.port}')
+    print(say('\n  Music folder:       ', '\n  Musikordner:         ') + str(srv.music))
+    print(say('  Password:           ', '  Passwort:            ') + (say('on (user name: show)', 'an (Benutzername: show)') if a.password else
+          say('off, anyone on your network can open it', 'aus, jeder in deinem Netzwerk kann ihn öffnen')), flush=True)
     try:
         srv.serve_forever()
     except KeyboardInterrupt:
-        print('\nStopped.')
+        print(say('\nStopped.', '\nBeendet.'))
 
 
 if __name__ == '__main__':

@@ -1,0 +1,32 @@
+// the main volume: one fader for everything, the same level on every device
+const {chromium}=require('playwright'),fs=require('fs'),cp=require('child_process'),os=require('os');let n=0,bad=0;const ok=(c,m,x='')=>{n++;if(!c)bad++;console.log(c?'ok  ':'FAIL',m,c?'':x)};const zz=ms=>new Promise(r=>setTimeout(r,ms));
+const PORT=8196,K=fs.mkdtempSync('/tmp/vol')+'/p';cp.execSync(`cp -r ${process.env.WORK}/pk/show-player ${K}`);
+const ip=Object.values(os.networkInterfaces()).flat().find(a=>a.family==='IPv4'&&!a.internal).address,url=`http://${ip}:${PORT}/`;
+let s;const run=()=>{s=cp.spawn('python3',[K+'/server/server.py','--port',PORT])},up=async()=>{for(let i=0;i<60;i++)try{await fetch(url);return}catch{await zz(250)}};run();process.on('exit',()=>s.kill());
+// measures what really reaches the loudspeaker
+const METER=()=>{const c=AudioNode.prototype.connect;AudioNode.prototype.connect=function(d,...a){if(d===this.context.destination&&!this.meter){window.bus=this;this.meter=this.context.createAnalyser();this.meter.fftSize=4096;c.call(this,this.meter);window.meter=this.meter}return c.call(this,d,...a)};window.heard=()=>{if(!window.meter)return 0;const b=new Float32Array(4096);window.meter.getFloatTimeDomainData(b);return Math.sqrt(b.reduce((x,y)=>x+y*y,0)/4096)}};
+(async()=>{await up();const b=await chromium.launch({executablePath:process.env.CHROME||undefined,args:['--autoplay-policy=no-user-gesture-required']}),errs=[];
+const open=async(o,u=url)=>{const p=await(await b.newContext(o)).newPage();p.on('pageerror',e=>errs.push(e.message));await p.addInitScript(METER);await p.goto(u);return p};
+const PHONE={viewport:{width:390,height:844},isMobile:true,hasTouch:true,userAgent:'Mozilla/5.0 (Linux; Android 14) Chrome/143.0 Mobile Safari/537.36'};
+const A=await open({viewport:{width:1280,height:900}});await A.mouse.click(5,5);await zz(6500);
+if(!await A.isVisible('#tools'))await A.click('#mode');await A.setInputFiles('#files',['q/s1.mp3','q/ding.mp3']);await zz(3000);await A.click('#mode');
+const B=await open(PHONE);await zz(2000);const lv=p=>p.textContent('#mOut'),heard=p=>p.evaluate(()=>heard());
+const drag=async(p,by)=>{const q=await p.locator('#mFad').boundingBox(),v=parseInt(await lv(p)),x=q.x+8+(q.width-16)*v/100,y=q.y+q.height/2;await p.mouse.move(x,y);await p.mouse.down();await p.mouse.move(x+(q.width-16)*by/200,y,{steps:4});await p.mouse.move(x+(q.width-16)*by/100,y,{steps:4});await p.mouse.up();await zz(700)};
+ok(await lv(A)==='100 %','starts at 100 %');await A.locator('.pad').first().dblclick();await zz(1200);const full=await heard(A);ok(full>.01,'the song is heard',full);
+await A.screenshot({path:'vol-pc.png'});const q=await A.locator('#mFad').boundingBox();await A.mouse.click(q.x+q.width*.2,q.y+22);await zz(300);ok(await lv(A)==='100 %','a tap beside the handle does nothing');
+await drag(A,-50);const half=await heard(A);ok(Math.abs(parseInt(await lv(A))-50)<=2,'dragged to half',await lv(A));ok(Math.abs(half/full-.5)<.07,'and it is half as loud',half/full);ok(await lv(B)===await lv(A),'the phone shows it',await lv(B));
+await drag(B,-30);const low=await heard(A);ok(Math.abs(parseInt(await lv(A))-20)<=3&&await lv(A)===await lv(B),'moved on the phone',await lv(A));ok(Math.abs(low/full-.2)<.05,'the PC gets quieter',low/full);ok(await A.locator('.pad.on').count()===1,'the song plays on');await B.screenshot({path:'vol-phone.png'});
+ok(await B.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),'fits the phone');
+await drag(A,-40);ok(await lv(A)==='0 %'&&await heard(A)<.001,'down to silence');
+await A.locator('.pad').nth(1).dblclick();await zz(400);ok(await heard(A)<.001,'a new sound is silent too');
+await A.click('#mode');await A.click('#chk');await zz(4000);ok(/The main volume is 0 %/.test(await A.textContent('dialog[open]')),'the show check warns');await A.keyboard.press('Escape');await A.click('#mode');
+await A.locator('#mFad').focus();for(let i=0;i<60;i++)await A.keyboard.press('ArrowRight');await zz(700);ok(await lv(A)==='60 %'&&await lv(B)==='60 %','arrow keys',await lv(A));ok(Math.abs(await heard(A)/full-.6)<.08,'and heard again',await heard(A)/full);
+const P=await open(PHONE,url+'play');await zz(1500);ok(await P.locator('input[type=range]').count()===0,'no fader on the phone page');
+const sw=async v=>{if(!await A.isVisible('#tools'))await A.click('#mode');await A.click('#setBtn');for(const [k,x] of v)await A.locator(`[data-k=${k}]`).setChecked(x);await A.click('#setDone');await A.click('#mode');await zz(700)};
+await sw([['remote',false]]);await drag(B,20);ok(await lv(A)==='60 %'&&await B.isDisabled('#mFad'),'locked when remote control is off');
+await sw([['remote',true],['fader',false]]);ok(!await A.isVisible('#mVol')&&!await B.isVisible('#mVol'),'can be switched off');ok(Math.abs(await heard(A)/full-1)<.1,'then all is at 100 %',await heard(A)/full);
+await sw([['fader',true]]);ok(await lv(A)==='60 %','and back');
+s.kill();await zz(3500);await drag(B,20);ok(await lv(B)==='60 %','a phone without the server can’t move it',await lv(B));await drag(A,-20);const off=await lv(A);ok(off!=='60 %','the sound device can');run();await up();await zz(9000);ok(await lv(B)===off,'and shares it later',await lv(B)+' '+off);
+await A.reload();await zz(2500);ok(await lv(A)===off,'kept after a reload',await lv(A));s.kill();await zz(500);run();await up();const N=await open(PHONE);await zz(2500);ok(await lv(N)===off,'and after a restart of the server',await lv(N));
+const F=await open({viewport:{width:1280,height:800}},'file://'+process.env.WORK+'/pk/show-player/show-player.html');await F.click('#demo');await zz(2500);if(await F.isVisible('#tools'))await F.click('#mode');await F.locator('.pad').first().dblclick();await zz(1200);await drag(F,-50);ok(Math.abs(await F.evaluate(()=>bus.gain.value)-.5)<.03&&await heard(F)>.001,'works without the server');const fl=await lv(F);await F.reload();await zz(1500);ok(await lv(F)===fl,'and is kept',await lv(F));
+console.log('errors',errs);console.log(n,'checks',bad,'failed');await b.close();process.exit(bad||errs.length?1:0)})();

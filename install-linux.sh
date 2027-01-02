@@ -12,14 +12,16 @@ id show-player >/dev/null 2>&1 || useradd --system --no-create-home --shell /usr
 
 mkdir -p "$DIR/server" "$DIR/music"
 if [ "$(pwd -P)" != "$DIR" ]; then
-  cp show-player.html obs-overlay.html "$DIR/"
+  cp show-player.html obs-overlay.html obs-mics.html play.html "$DIR/"
+  rm -f "$DIR/mics.html"                          # from older versions
   cp server/* "$DIR/server/"
+  rm -rf "$DIR/examples"; cp -r examples "$DIR/"
   # Songs: add what is new, never replace what is already on this machine.
   cp -rn music/. "$DIR/music/" 2>/dev/null || true
 fi
-chown -R root:root "$DIR/server" "$DIR"/*.html
+chown -R root:root "$DIR/server" "$DIR/examples" "$DIR"/*.html
 chown -R show-player:show-player "$DIR/music"
-chmod 755 "$DIR" "$DIR/server"; chmod 644 "$DIR"/server/* "$DIR"/*.html
+chmod -R a+rX "$DIR/examples"; chmod 755 "$DIR" "$DIR/server"; chmod 644 "$DIR"/server/* "$DIR"/*.html
 
 [ -f "$CONF" ] || { umask 077; : > "$CONF"; }
 if [ -n "${SHOW_PLAYER_PASSWORD+x}" ]; then

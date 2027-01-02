@@ -25,7 +25,7 @@ await until(async()=>/Windows PC$/.test(await snd(B)),'after a server restart th
 await btn(B,'#stopAll');await until(async()=>await on(A)==='','stop all from the phone');
 await A.reload();await zz(1500);ok(/this device/.test(await snd(A)),'PC reloaded: still the sound device');await A.click('#unlock').catch(()=>{});
 // other show
-await A.click('#mode');await A.click('#newShow');await A.fill('#sName','Gala');await A.click('#sDone');await A.setInputFiles('#files','fx/s4.mp3');await A.click('#mode');await until(async()=>(await B.locator('.pad b').allTextContents()).join()==='s4','phone follows to the other show');
+await A.click('#mode');await A.click('#shBtn');await A.click('#shNew');await A.fill('#nName','Gala');await A.click('#nOk');await A.setInputFiles('#files','fx/s4.mp3');await A.click('#mode');await until(async()=>(await B.locator('.pad b').allTextContents()).join()==='s4','phone follows to the other show');
 await B.click('#mode');await B.selectOption('#showSel',{index:0});await B.click('#mode');await until(async()=>await A.locator('.pad').count()===3&&await B.locator('.pad').count()===3,'show chosen on the phone opens on the PC');
 await A.context().close();await until(async()=>/not connected/.test(await snd(B)),'PC closed: '+await snd(B));await tap(B,0);await zz(300);await B.click('#toast button');await zz(300);await tap(B,0);await zz(1000);ok(await lev(B)>.01,'"Use this device" and it plays on the phone');
 console.log('errors',errs,'\n'+n+' checks',bad,'failed');s.kill();process.exit(bad||errs.length?1:0)})().catch(e=>{console.error(e);s.kill();process.exit(1)})

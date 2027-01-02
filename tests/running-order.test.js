@@ -6,7 +6,7 @@ const parts=()=>p.locator('#tabs [role=tab] span:nth-child(2)').allTextContents(
 const add=async f=>{await p.setInputFiles('#files',f);await p.waitForFunction(()=>/added/.test(document.querySelector('#toast').textContent));await zz(200)};
 await p.click('#run2');await p.fill('#rText','1. Opening Speech\n2. First Dance - Waltz\n\n3. Sketch 1\n4. Dance 2 - Horror');await p.click('#rBuild');await zz(300);
 ok((await parts()).join('|')==='Opening Speech|First Dance - Waltz|Sketch 1|Dance 2 - Horror','built: '+await parts());
-const [fc]=await Promise.all([p.waitForEvent('filechooser'),p.locator('.plus').nth(1).click()]);await fc.setFiles(['o1.mp3','o2.mp3']);await zz(1500);ok((await names()).join()==='o1,o2','plus adds to that part');
+await tab(1);const [fc]=await Promise.all([p.waitForEvent('filechooser'),p.click('.slot.add')]);await fc.setFiles(['o1.mp3','o2.mp3']);await zz(1500);ok((await names()).join()==='o1,o2','plus adds to that part');
 await tab(3);await add('o3.mp3');await p.screenshot({path:'order.png'});
 let x=await set('* Opening Speech\n* Intermezzo\n* Dance 2 - Zombie\n* Sketch 1\n* First Dance - Waltz\n* Dance 3 - Final');
 ok((await parts()).length===6,'updated: '+await parts());ok(/Dance 2 - Zombie.*takes over 1 song/.test(x),'note: '+x.replace(/\n/g,' / '));

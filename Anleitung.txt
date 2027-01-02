@@ -1,0 +1,194 @@
+SHOW PLAYER
+
+Sprache
+  Einrichten > Mehr > Einstellungen > Language / Sprache > Deutsch
+  (auf Englisch heißen die Tasten "Set up", "More" und "Settings"). Mit dem Server gilt sie für alle Geräte.
+
+Start ohne Server
+  Entpacke diesen Ordner und öffne show-player.html in Chrome oder Edge.
+
+Musikordner
+  1. Lege Lieder in den Ordner "music".
+  2. Im Player: Einrichten > Mehr > Musikordner, dann den Ordner "music" (oder diesen ganzen Ordner) wählen.
+  3. Nach neuen Dateien drücke "Einrichten". Der Browser fragt vielleicht erst um Erlaubnis.
+  Lieder, die du im Player hinzufügst, werden auch in den Ordner kopiert.
+
+Anderes Gerät
+  Kopiere den ganzen Ordner, öffne dort show-player.html und wähle den Musikordner einmal aus.
+  In Firefox und Safari werden die Lieder geladen, Änderungen aber nicht in den Ordner zurückgeschrieben.
+
+Teile
+  Eine Show ist eine Liste von Teilen. "Teil hinzufügen" steht unter der Liste, der Stift ändert Name,
+  Reihenfolge und Notizen. Ein Teil zeigt 8 Tasten. Hat er mehr, blätterst du mit den Pfeilen unten rechts. Die Tasten 1 bis 8 spielen, was auf der sichtbaren Seite liegt.
+
+Mehrere Shows
+  Drücke Einrichten > Alle Shows. Jede Show hat eigenen Ordner, Lieder, Teile und Mikros.
+  "Neue Show" beginnt leer, als ganze Kopie einer anderen Show oder nur mit deren Teilen und Mikros.
+  Jede Show kann eigene Schalter haben: Einrichten > Mehr > Einstellungen > "... hat eigene Schalter".
+  Zum Beispiel ein Tanzabend ohne Mikrolisten neben einem Theaterabend mit allem.
+
+Lied-Editor
+  Einrichten > Lied-Editor. Füge dort Lieder hinzu oder öffne eins aus einer Show.
+  - Ziehe über die Welle, um ein Stück auszuwählen. Dann: Nur das behalten, Herausschneiden, Leiser, Lauter.
+  - Ein- und Ausblenden: Sekunden eintippen oder die runden blauen Griffe auf der Welle ziehen.
+  - Lautstärke von 0 bis 200 %. Gelbe Stellen sind zu laut.
+  - Mausrad oder + und - zoomen, die kleine Welle darunter verschiebt die Ansicht. Leertaste spielt und stoppt.
+  - "Rückgängig" nimmt jeden Schritt zurück. Das hinzugefügte Lied wird nie verändert.
+  - "In Show einfügen" gibt es in eine Show oder ändert die Taste, von der es kommt.
+  Im Editor liegen die Lieder nur auf diesem Gerät. In einer Show sind sie auf jedem Gerät.
+  Nach Herausschneiden, Ein-/Ausblenden oder über 100 % bekommt die Show eine neue WAV-Datei, in Stereo etwa
+  10 MB pro Minute. Nur mit Zuschnitt und bis 100 % wird die Originaldatei benutzt.
+  Der Editor nimmt Lieder bis 40 Minuten.
+
+Kleine Welle
+  Der Pfeil links neben dem Liednamen klappt die Welle auf eine schmale Zeile mit den großen Zeiten zusammen.
+  Jedes Gerät merkt sich seine eigene Wahl.
+
+Kanalliste (für ein Allen & Heath SQ-6 mit den Stageboxen AR84 und AR2412)
+  Einrichten > Mehr > Kanalliste. Notiere, was in welcher Buchse von SQ-6 und den
+  Stageboxen AR84 und AR2412 steckt, mit Kanal und Notiz. Die Liste öffnet sich nur zum
+  Ansehen, zum Schreiben drücke darauf "Einrichten". Ein Tipp auf den Namen klappt die
+  Liste eines Geräts zu oder auf. Jede Show hat ihre eigene Liste. "Übernehmen aus ..." holt die Liste einer anderen Show.
+  "Drucken" bringt die belegten Buchsen aufs Papier. Es ist nur eine Notiz, ans Mischpult wird nichts geschickt.
+  Die Liste steht in "show-settings.json" im Ordner der Show, nicht in der .md-Datei.
+
+Ablauf
+  Einrichten > Ablauf. Füge für jeden Teil der Show eine Zeile ein und drücke "Show erstellen".
+  Öffne danach einen Teil und drücke "Lieder hinzufügen".
+
+Abspielen
+  Doppelt tippen startet ein Lied, doppelt tippen stoppt es.
+
+Zuschneiden
+  Einrichten, auf eine Taste tippen, dann "Zuschneiden". Ziehe die beiden Griffe auf der Welle oder
+  schreibe die Zeiten und drücke "Speichern". "Anhören" spielt ab dem Anfang, "Letzte 3 s" bis zum Ende.
+  Die Audiodatei wird nicht verändert: "Ganze Datei" stellt alles wieder her.
+
+Gesamtlautstärke
+  Der Regler "Lautstärke" über der Audiowelle ändert alle Lieder und Geräusche zusammen. Ziehe den Griff.
+  Mit dem Server ändert er das Gerät, das den Ton abspielt, egal an welchem Gerät du ihn bewegst.
+  Die Lautstärke des Geräts selbst kann er nicht ändern: Stelle sie vor der Show hoch genug ein.
+
+Lautstärke angleichen
+  Einrichten > Mehr > Lautstärke angleichen misst die Lieder und schlägt für die lauteren eine niedrigere
+  Lautstärke vor. Hake an, was du ändern willst. Lautstärken, die du selbst eingestellt hast, sind nicht
+  angehakt. Stelle danach den Pegel am Mischpult neu ein, denn die Lieder sind leiser.
+
+Show-Check
+  Einrichten > Show-Check, vor der Veranstaltung und wenn alle Geräte an sind. Geprüft werden Lieder,
+  Tongerät, OBS, Handys und Mikroliste. Deine Lautsprecher hört der Check nicht, spiele also auch
+  ein Lied ein paar Sekunden lang ab.
+
+Notizen
+  Einrichten > Stift neben dem Teil, zum Beispiel "Licht aus. Lied starten, wenn Kim sich setzt."
+  Oder schreibe im Ablauf eine Zeile wie "Notiz: Licht aus" unter den Teil.
+  Notizen stehen neben den Tasten und auf der Handyseite, nicht in OBS.
+
+Mikroliste
+  Schreibe die Mikros im Ablauf unter einen Teil, zum Beispiel
+     3. Sketch 1
+        Ansage
+        Handmikro 1: Alex
+        Headset 2: Kim
+  "1. Eröffnung -> Sketch 1" heißt: während der Eröffnung die Mikros für Sketch 1 austeilen.
+  Du kannst auch für jeden Teil Einrichten > Mikroliste nehmen. Dort lässt sich die ganze Liste drucken.
+  Der Player zeigt die Mikros des aktuellen und des nächsten Teils und wer ein Mikro an wen weitergibt.
+
+Live-Teil
+  Die Leiste oben zeigt, welcher Teil live ist. OBS und die Handyseite folgen nur diesem Teil, du kannst
+  also frei durch die Show klicken. Tippe doppelt auf "Nächsten Teil live schalten", oder öffne einen Teil
+  und tippe doppelt auf "Diesen Teil live schalten". Startest du ein Lied aus einem anderen Teil, wird
+  auch dieser Teil live.
+
+Warteschlange
+  Drücke "Einreihen", tippe die Tasten in der gewünschten Reihenfolge an und dann "Fertig eingereiht".
+  Endet ein Lied, startet das nächste. Ohne Haken bei "Nächstes von selbst starten" startest du jedes
+  selbst mit einem Doppeltippen auf "Nächstes starten". "Überblenden" wechselt über 4 Sekunden zum
+  nächsten Lied. Wenn du ein Lied stoppst oder ausblendest, startet nie das nächste.
+
+Einstellungen
+  Einrichten > Mehr > Einstellungen hat für jedes Extra einen Schalter. "Nur das Deck" lässt nur die Lieder,
+  die Audiowelle und die Zeit übrig. Ausschalten blendet nur aus, nichts wird gelöscht.
+
+OBS (ab Version 28; einfacher mit dem Server, siehe unten)
+  1. OBS: Werkzeuge > WebSocket-Servereinstellungen > WebSocket-Server aktivieren.
+  2. OBS: Verbindungsinformationen anzeigen > Passwort kopieren.
+  3. Player: Einrichten > Mehr > OBS-Stream > Passwort einfügen > Verbinden.
+  4. OBS: Browserquelle hinzufügen, "Lokale Datei" anhaken, obs-overlay.html wählen, Breite 1200, Höhe 240.
+  Angezeigt werden nur Lieder, keine kurzen Geräusche. Solange nichts läuft, ist nichts zu sehen.
+  5. Mikroliste für die Helfer: noch eine Browserquelle mit obs-mics.html, Breite 1920, Höhe 1080.
+
+------------------------------------------------------------
+IM NETZWERK (Server-Version)
+
+Ein Computer lässt einen kleinen Server laufen. Jedes Gerät im Netzwerk öffnet den Player im Browser
+und bekommt dieselben Shows und Lieder aus dem Ordner "music".
+
+Der Ton kommt von
+  Ein Gerät spielt den Ton ab, am Anfang der erste Computer, der die Seite öffnet. Alle anderen zeigen
+  dasselbe und dienen als Fernbedienung: am PC starten, am Handy stoppen.
+  Zum Wechseln drücke auf einem beliebigen Gerät "Ton: ..." und wähle ein anderes aus.
+  Nach dem Öffnen oder Neuladen muss auf dem Tongerät einmal getippt werden.
+
+Windows
+  1. Installiere Python einmal von https://www.python.org/downloads/
+  2. Doppelklick auf "Start server (Windows).bat". Lass das Fenster offen.
+  3. Windows fragt nach der Firewall: private Netzwerke erlauben.
+  4. Das Fenster zeigt die Adresse für die anderen Geräte, zum Beispiel http://192.168.1.20:8080
+  Mit Windows starten: Windows+R drücken, shell:startup eingeben und dort eine Verknüpfung zur .bat-Datei ablegen.
+
+Raspberry Pi oder LXC-Container mit Debian oder Ubuntu
+  1. Kopiere den ganzen Ordner samt Liedern dorthin. Unter Windows im Terminal neben dem Ordner:
+       scp -r show-player pi@ADRESSE:
+  2. Auf dem Pi oder im Container:
+       cd show-player
+       sudo sh install-linux.sh            (im Container bist du meist root: sudo weglassen)
+  Danach startet er nach jedem Neustart von selbst. Die Lieder liegen in /opt/show-player/music
+  Gib dem Gerät im Router eine feste Adresse, damit der Link gleich bleibt.
+
+Aktualisieren
+  1. Schließe das Serverfenster und mache als Sicherung eine Kopie des Ordners "music".
+  2. Kopiere alles aus der neuen Zip-Datei AUSSER dem Ordner "music" in deinen Ordner und starte den Server wieder.
+     Auf dem Raspberry Pi: neuen Ordner kopieren und install-linux.sh noch einmal ausführen.
+  3. Lade die Seite auf jedem Gerät zweimal neu, bevor du etwas änderst, und aktualisiere die Browserquellen in OBS.
+  Beim ersten Start sortiert der Server ältere Shows in je einen Ordner. Ein Lied, das zwei Shows benutzen, liegt
+  dann in beiden. Lieder direkt in "music" kommen in die Show "My show". Alte Tabs werden zu Teilen.
+  Shows aus einer anderen Kopie des Players: Kopiere ihre Ordner aus deren "music" in dieses "music". Gibt es dort
+  schon einen Ordner mit dem Namen, benenne deinen vorher um, zum Beispiel "Gala 2". Lass Windows nie zwei Ordner
+  zusammenführen.
+
+Shows als Textdateien
+  Jede Show hat einen eigenen Ordner mit ihren Liedern und einer Textdatei, zum Beispiel
+  music\Weihnachten\Weihnachten.md
+  Darin stehen Teile, Notizen, Lieder, Zuschnitte, Lautstärken, Farben und Mikros. Öffne sie mit dem Editor.
+  - Neue Show: kopiere "_Vorlage.md" im Ordner "music" und gib der Kopie den Namen deiner Show.
+  - Im Ordner "examples\Deutsch" sind eine kurze Anleitung und Beispiel-Shows. Kopiere eine davon in den
+    Ordner "music", dann erscheint sie mit ihren Beispielliedern im Player.
+  - Text ändern und speichern: Der Player übernimmt es nach wenigen Sekunden.
+  - Etwas im Player ändern: Die Textdatei zieht nach.
+  - Ganzen Ordner einer Show kopieren: eine zweite Show mit denselben Liedern. Ordner umbenennen: Die Show folgt.
+  - Lass "show-settings.json" im Ordner liegen. Dort merkt sich der Player seine Daten, auch die Kanalliste.
+  - Ein Fehler ändert nichts. "Weihnachten (bitte prüfen).txt" nennt dann die Zeile und den Fehler.
+  - Lass die letzte Zeile der Datei stehen. Daran erkennt der Server, welche Fassung du geändert hast.
+  - Ältere Texte liegen im Ordner "Old show texts". Kopiere einen zurück, um ihn wiederherzustellen.
+  - Wenn du die Textdatei löschst, bleibt die Show. Warteschlange und Live-Teil stehen nicht im Text.
+  - Deutsche und englische Wörter werden beide verstanden. Geschrieben wird in der eingestellten Sprache.
+
+Gut zu wissen
+  - Jeder in deinem Netzwerk kann den Player öffnen, Shows ändern und Lieder hochladen. Löschen oder
+    ersetzen kann die Audiodateien über den Player niemand.
+    Mit Passwort (Benutzername: show):
+      Windows:  in der .bat-Datei hinter  server.py  einfügen (zweimal):  --password DEINPASSWORT
+      Linux:    sudo SHOW_PLAYER_PASSWORD=DEINPASSWORT sh install-linux.sh
+    Öffne den Port im Router niemals ins Internet.
+  - Das Tongerät speichert die Lieder und spielt weiter, wenn das Netzwerk ausfällt. Öffne die Seite dort
+    einige Minuten vor der Show und lade sie ohne Verbindung nicht neu.
+  - Schalte die automatische Bildschirmsperre auf Tablets und Handys aus.
+  - Mehrere Personen können eine Show gleichzeitig ändern. Ändern zwei Geräte genau dasselbe, zählt die
+    Änderung, die den Server zuletzt erreicht.
+  - OBS: Browserquelle mit der Adresse  http://ADRESSE:8080/obs-overlay.html  (ohne "Lokale Datei").
+    Mikroliste für die Helfer:  http://ADRESSE:8080/obs-mics.html  (Breite 1920, Höhe 1080)
+  - Einfache Seite für Handys:  http://ADRESSE:8080/play
+    Dieselbe Seite nur zum Ansehen:  http://ADRESSE:8080/view
+    Sie zeigt den Live-Teil, die Lieder jedes Teils und darunter die Mikros. Starten und Stoppen mit
+    Doppeltippen. An der Show kann dort nichts geändert werden.

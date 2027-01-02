@@ -1,6 +1,6 @@
 // Keeps the player itself on the device, so it opens without internet.
-const CACHE = 'show-player-8';
-const FILES = ['./', 'index.html', 'obs-overlay.html', 'manifest.webmanifest', 'icon-180.png', 'icon-192.png', 'icon-512.png'];
+const CACHE = 'show-player-19';
+const FILES = ['./', 'index.html', 'obs-overlay.html', 'obs-mics.html', 'play.html', 'manifest.webmanifest', 'icon-180.png', 'icon-192.png', 'icon-512.png'];
 self.addEventListener('install', e => e.waitUntil(
   caches.open(CACHE).then(c => c.addAll(FILES)).then(() => self.skipWaiting())));
 self.addEventListener('activate', e => e.waitUntil(self.clients.claim()));

@@ -1,6 +1,6 @@
 const {chromium}=require('playwright');let n=0,bad=0;const ok=(c,m)=>{n++;if(!c)bad++;console.log(c?'ok  ':'FAIL',m)};const zz=ms=>new Promise(r=>setTimeout(r,ms));
 (async()=>{const b=await chromium.launch({executablePath:process.env.CHROME||undefined});const p=await b.newPage({viewport:{width:1180,height:760}});const errs=[];p.on('pageerror',e=>errs.push(e.message));
-await p.addInitScript(()=>{const o=AudioContext.prototype.createGain;window.gs=[];AudioContext.prototype.createGain=function(){const g=o.call(this);gs.push(g);return g}});
+await p.addInitScript(()=>{const o=AudioContext.prototype.createGain;window.gs=[];AudioContext.prototype.createGain=function(){const g=o.call(this);if(!/function out|out\b/.test(Error().stack.split('\n')[2]))gs.push(g);return g}});
 await p.goto('file://'+process.env.WORK+'/app/index.html');await p.setInputFiles('#files',['s1','s2','s3','ding'].map(x=>`q/${x}.mp3`));await p.waitForFunction(()=>/4 songs/.test(document.querySelector('#toast').textContent));await zz(400);
 const pad=t=>p.locator('.pad',{hasText:t}),on=async()=>(await p.locator('.pad.on b').allTextContents()).join(),g=()=>p.evaluate(()=>gs.map(x=>+x.gain.value.toFixed(2)));
 await p.click('#qMode');for(const x of ['s2','s3'])await pad(x).click();await p.click('#qMode');await pad('s1').dblclick();await zz(600);

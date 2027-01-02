@@ -1,0 +1,84 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Show player mic list</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="icon" href="data:,">
+<!-- Add this file in OBS as a Browser source (tick "Local file", width 1920, height 1080).
+     For the crew on stage: who has which mic now, who gets one next, and from whom.
+     To change colours, put this in the source's "Custom CSS": :root{--text:#fff;--accent:#ff6f5e} -->
+<style>
+:root{--text:#fff;--accent:#ff6f5e;--shade:rgba(0,0,0,.75)}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%;margin:0;background:transparent;overflow:hidden}
+body{padding:2vw;color:var(--text);font:650 32px/1.2 system-ui,"Segoe UI",Roboto,sans-serif;text-shadow:0 0 .25em var(--shade),0 0 .08em var(--shade),0 .05em .1em var(--shade)}
+main{opacity:0;transition:opacity .5s;transform-origin:0 0;display:flex;gap:2em}
+main.tall{flex-direction:column;gap:1em}
+main.on{opacity:1}
+section{flex:1;min-width:min-content;display:grid;grid-template-columns:auto 1fr;column-gap:.8em;align-content:start}
+h1,h3,.none{grid-column:1/-1}
+h1{margin:0 0 .3em;font-size:1.35em;line-height:1.1;font-weight:750;overflow-wrap:break-word}
+h1 small{display:block;font-size:.6em;margin-bottom:.15em}
+.next h1 small{color:var(--accent)}
+h3{margin:.7em 0 .1em;font-size:.75em}
+p{display:contents}p>*{padding:.12em 0;min-width:auto;overflow-wrap:break-word}
+p span{font-weight:500;white-space:nowrap}
+p b{font-weight:750}
+p small{display:block;font-size:.68em;font-weight:600}
+p small.hot{color:var(--accent)}
+body.demo{background:repeating-conic-gradient(#777 0 25%,#8c8c8c 0 50%) 0 0/32px 32px}
+</style>
+</head>
+<body>
+<main id="box"></main>
+<script>
+{
+'use strict';
+const box=document.getElementById('box'),make=(tag,text)=>{const e=document.createElement(tag);e.textContent=text;return e};
+const DE={'No mics':'Keine Mikros',open:'offen',from:'von',Now:'Jetzt','Hand out now for':'Jetzt austeilen für',Next:'Danach'};
+let shown='',L=null;
+const tr=k=>L?.[k]??k;
+function block(cls,label,v){
+  const s=make('section',''),h=make('h1',`${v.n}. ${v.name}`);s.className=cls;h.prepend(make('small',label));s.append(h);
+  if(!v.groups.length){const x=make('div',tr('No mics'));x.className='none';s.append(x)};
+  for(const g of v.groups){if(g.name)s.append(make('h3',g.name));
+    for(const m of g.rows){const p=make('p',''),b=make('b',m.who||tr('open'));
+      if(m.from){const f=make('small',`${tr('from')} ${m.from}${m.until||''}`);if(m.until!=null)f.className='hot';b.append(f)}
+      p.append(make('span',m.mic),b);s.append(p)}}
+  return s;
+}
+/* as big as the source allows, so it can be read from a distance */
+function fit(){
+  const pad=innerWidth*.02,W=innerWidth-2*pad,H=innerHeight-2*pad;if(W<=0||H<=0)return;
+  box.classList.toggle('tall',H>W);let lo=10,hi=Math.max(20,W/24);
+  for(let i=0;i<12;i++){const m=(lo+hi)/2;document.body.style.fontSize=m+'px';if(box.scrollHeight<=H&&box.scrollWidth<=W+1)lo=m;else hi=m}
+  document.body.style.fontSize=lo+'px';
+}
+function take(d){
+  const key=JSON.stringify(d);if(key===shown)return;shown=key;
+  if(!d?.now||d.obs===false)return box.classList.remove('on');
+  L=d.de?DE:null;document.documentElement.lang=L?'de':'en';
+  const out=[block('',tr('Now'),d.now)];
+  if(d.prep)out.push(block('next',tr('Hand out now for'),d.prep));
+  if(d.next)out.push(block('next',tr('Next'),d.next));
+  if(out.length===1&&!d.now.groups.length)return box.classList.remove('on');
+  box.replaceChildren(...out);box.classList.add('on');fit();
+}
+addEventListener('resize',fit);
+addEventListener('show-player-mics',e=>take(e.detail));        // sent by the player through OBS
+let heard=false;
+if(/^https?:$/.test(location.protocol)&&self.EventSource)(function open(){      // or by the show player server
+  const es=new EventSource('api/live');
+  es.addEventListener('cue',e=>{heard=true;document.body.classList.remove('demo');take(JSON.parse(e.data))});
+  es.onerror=()=>{if(es.readyState===2)setTimeout(open,3000)};
+})();
+if(!window.obsstudio&&!/[#]live/.test(location.hash))setTimeout(()=>{           // opened in a normal browser
+  if(heard)return;document.body.classList.add('demo');
+  take({now:{n:3,name:'Sample sketch',groups:[{name:'Announcement',rows:[{mic:'Hand mic 1',who:'Alex'}]},{name:'Actors',rows:[{mic:'Headset 1',who:'Kim'},{mic:'Headset 2',who:'Robin'}]}]},
+    next:{n:4,name:'Next sketch',groups:[{name:'Actors',rows:[{mic:'Headset 1',who:'Sam',from:'Kim',until:' after this part'},{mic:'Headset 2',who:'Robin'}]}]}});
+},1200);
+}
+</script>
+</body>
+</html>

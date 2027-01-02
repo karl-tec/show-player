@@ -2,7 +2,7 @@ const {chromium}=require('playwright'),http=require('http'),fs=require('fs'),os=
 const APP=process.env.WORK+'/app';let n=0,bad=0;const ok=(c,m)=>{n++;if(!c)bad++;console.log(c?'ok  ':'FAIL',m)};const zz=ms=>new Promise(r=>setTimeout(r,ms));
 const D=fs.mkdtempSync('/tmp/fold');fs.mkdirSync(D+'/player/music/Christmas/Dances',{recursive:true});
 cp.execSync(`cd ${D}/player && cp ${APP}/index.html show-player.html && cd music && ffmpeg -loglevel error -f lavfi -i sine=440:duration=40 -y "01 Opening.mp3" && ffmpeg -loglevel error -f lavfi -i sine=500:duration=5 -y Bell.wav && ffmpeg -loglevel error -f lavfi -i sine=300:duration=60 -y Christmas/Dances/Waltz.mp3 && cp Bell.wav Christmas/ && cp Bell.wav ._junk.wav && echo hi > readme.txt && ffmpeg -loglevel error -f lavfi -i sine=600:duration=33 -y ${D}/Extra.mp3`);
-const names=p=>p.locator('.pad b').allTextContents(),tabs=p=>p.locator('#tabs button').allTextContents();
+const names=p=>p.locator('.pad b').allTextContents(),tabs=p=>p.locator('#tabs [role=tab] span:nth-child(2)').allTextContents();
 (async()=>{
  const T={html:'text/html',js:'text/javascript',png:'image/png',webmanifest:'application/json'};
  const srv=http.createServer((q,r)=>{let f=q.url.split('?')[0];if(f==='/')f='/index.html';try{const d=fs.readFileSync(APP+f);r.setHeader('content-type',T[f.split('.').pop()]);r.end(d)}catch{r.statusCode=404;r.end()}}).listen(0);
@@ -26,17 +26,19 @@ const names=p=>p.locator('.pad b').allTextContents(),tabs=p=>p.locator('#tabs bu
  await A.reload();await settle(A);ok((await names(A)).join()==='Grand opening,Extra','after restart: '+await names(A));
  // drop a new file into the folder, restart
  fs.mkdirSync(D+'/new/music',{recursive:true});fs.copyFileSync(D+'/player/music/01 Opening.mp3',D+'/new/music/New one.mp3');await load(A,D+'/new');await A.reload();await settle(A);ok((await names(A)).includes('New one'),'new file in folder appears on next start: '+await names(A));
+ if(await A.locator('#tools').isHidden()){await A.click('#mode');await settle(A)}await A.click('#setBtn');await A.locator('[data-k=queue]').uncheck();await A.click('#setDone');await zz(600);await A.click('#mode');
  await dump(A,D+'/copy');
  const B=await dev();await load(B,D+'/copy');await B.click('#folder3');await settle(B);
  ok((await names(B)).join()===(await names(A)).join()&&true,'second device is identical: '+await names(B)+' | '+await tabs(B));
+ ok(await B.locator('#qMode').isHidden()&&fs.existsSync(D+'/copy/music/player-settings.json'),'the feature switches travel with the music folder');
  ok(await B.locator('.pad').first().evaluate(e=>e.style.getPropertyValue('--c'))==='#2f5fb3','colour kept');
  await B.locator('.pad').first().dblclick();await zz(600);ok(await B.locator('.pad.on').count()===1,'plays on second device');await zz(400);await B.dblclick('#stopAll');
- await zz(400);await B.click('#mode');await settle(B);await go(B,'Christmas');ok((await tabs(B)).join()==='Tab 1,Dances'&&(await names(B)).join()==='Bell','Christmas has its own tabs and buttons: '+await tabs(B));
- await B.click('#newShow');await B.fill('#sName','Summer gala');await B.click('#sDone');await zz(900);await B.setInputFiles('#files',D+'/Extra.mp3');await settle(B);
+ await zz(400);await B.click('#mode');await settle(B);await go(B,'Christmas');ok((await tabs(B)).join()==='Part 1,Dances'&&(await names(B)).join()==='Bell','Christmas has its own tabs and buttons: '+await tabs(B));
+ await B.click('#shBtn');await B.click('#shNew');await B.fill('#nName','Summer gala');await B.click('#nOk');await zz(900);await B.setInputFiles('#files',D+'/Extra.mp3');await settle(B);
  const fl=await dump(B,D+'/x');ok(fl.includes('music/Summer gala/Extra.mp3')&&fl.includes('music/Summer gala/show-settings.json'),'new show gets its own folder');
  await B.click('#renShow');await B.click('#sDel');await zz(600);ok(!(await shows(B)).includes('Summer gala'),'show deleted');
  await B.reload();await settle(B);ok(!(await shows(B)).includes('Summer gala'),'stays deleted after restart: '+await shows(B));
- await B.click('#mode');await settle(B);await B.click('#newShow');await B.fill('#sName','Summer gala');await B.click('#sDone');await settle(B);ok((await names(B)).join()==='Extra','same name brings its songs back: '+await names(B)+' / '+await shows(B));
+ await B.click('#mode');await settle(B);await B.click('#shBtn');await B.click('#shNew');await B.fill('#nName','Summer gala');await B.click('#nOk');await settle(B);ok((await names(B)).join()==='Extra','same name brings its songs back: '+await names(B)+' / '+await shows(B));
  await B.reload();await settle(B);ok((await names(B)).join()==='Extra','last used show opens again');
  await B.click('#mode');await settle(B);await go(B,'My show');await B.click('#mode');
  // edit on B, copy back to A

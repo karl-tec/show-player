@@ -1,11 +1,11 @@
-SHOW PLAYER
+SHOW PLAYER                                   (Deutsch: Anleitung.txt)
 
 Start
   Unpack this folder, then open show-player.html in Chrome or Edge.
 
 Music folder
   1. Put songs into the folder "music".
-  2. In the player: Set up > Music folder, and choose the folder "music" (or this whole folder).
+  2. In the player: Set up > More > Music folder, and choose the folder "music" (or this whole folder).
   3. After adding new files, press Set up. The browser may ask for permission first.
   Songs you add in the player are copied into the folder too.
 
@@ -13,9 +13,89 @@ Other device
   Copy this whole folder, open show-player.html there and choose the music folder once.
   In Firefox and Safari the songs load, but changes you make there are not written back to the folder.
 
+Parts
+  A show is a list of parts. "Add part" is below the list, the pencil changes name, order and notes.
+  A part shows 8 buttons. If it has more, turn the page with the arrows at the bottom right. Keys 1 to 8 play the buttons of the page you see.
+
+Several shows
+  Press Set up > All shows. Each show has its own folder, songs, parts and mics.
+  "New show" starts empty, as a full copy of another show, or with only its parts and mics.
+  Each show can have its own switches: Set up > More > Settings > "... has its own switches".
+  For example a dance evening without mic lists next to a theatre evening with everything.
+
+Song editor
+  Set up > Song editor. Add songs there, or open one from a show.
+  - Drag over the wave to select a piece. Then: Keep only this, Cut this out, Quieter, Louder.
+  - Fade in and fade out: type the seconds, or pull the round blue handles on the wave.
+  - Volume from 0 to 200 %. Yellow places are too loud.
+  - Mouse wheel or + and - zoom, the small wave below moves the view. Space plays and stops.
+  - Undo takes every step back. The song you added is never changed.
+  - "Put in show" adds it to any show, or changes the button it came from.
+  Songs wait in the editor on this device only. In a show they are on every device.
+  After cutting pieces out, fading or going over 100 %, the show gets a new WAV file, about 10 MB a minute
+  in stereo. With only a crop and a volume up to 100 % the original file is used.
+  The editor takes songs of up to 40 minutes.
+
+Small wave
+  The arrow left of the song name folds the wave to one slim line with the large times.
+  Each device keeps its own choice.
+
+Channel list (for an Allen & Heath SQ-6 with the stageboxes AR84 and AR2412)
+  Set up > More > Channel list. Write down what is plugged into which socket of the SQ-6 and the
+  stageboxes AR84 and AR2412, with the channel and a note. The list opens only for viewing, press
+  "Set up" on it to write. A tap on the name of a device closes or opens its list.
+  Every show has its own list. "Copy from ..." takes the list of another show.
+  "Print" puts the used sockets on paper. It is only a note, nothing is sent to the mixer.
+  The list is kept in "show-settings.json" in the folder of the show, not in the .md file.
+
 Running order
   Set up > Running order. Paste one line for each part of the show and press Build show.
-  Use the + next to a part to add its songs.
+  Then open a part and press Add songs.
+
+Crop
+  Set up, tap a button, then Crop. Drag the two handles on the wave or type the times, and press Save.
+  Listen plays from the start, "Last 3 s" plays up to the end. The song file is not changed:
+  "Whole file" brings everything back.
+
+Main volume
+  The Volume fader above the audio wave changes all songs and sounds together. Drag the handle.
+  With the server it changes the device that plays the sound, whichever device you use.
+  It can't change the volume of the device itself: set that high enough before the show.
+
+Even volume
+  Set up > More > Even volume measures the songs and suggests lower volumes for the louder ones.
+  Tick what you want to change. Volumes you set yourself are not ticked.
+  Afterwards set the level at your mixer again, because the songs are quieter.
+
+Show check
+  Set up > Show check, before the event and with all devices on. It tests the songs, the sound device,
+  OBS, the phones and the mic list. It cannot hear your speakers, so play a few seconds of a song too.
+
+Notes
+  Set up > pencil next to the part, for example "Light off. Start the song when Kim sits down."
+  Or write a line such as "Note: Light off" below a part in the running order.
+  Notes are shown next to the buttons and on the phone page, not in OBS.
+
+Mic list
+  Write the mics below a part in the running order, for example
+     3. Sketch 1
+        Announcement
+        Hand mic 1: Alex
+        Headset 2: Kim
+  "1. Opening -> Sketch 1" means: hand out the mics for Sketch 1 during the opening.
+  You can also use Set up > Mic list for each part. The whole list can be printed there.
+  The player shows the mics of the current and the next part, and who hands over a mic to whom.
+
+Live part
+  The bar at the top shows which part is live. OBS and the phone page follow only this part, so you can
+  click through the show freely. Double tap "Go live with next part" to move on, or open any part and
+  double tap "Go live with this part". Starting a song of another part makes that part live too.
+
+Settings
+  Set up > More > Settings has a switch for each extra, such as the queue, the mic lists or OBS.
+  The language is there too: English or German.
+  "Only the deck" leaves the song buttons, the audio wave and the time.
+  Switching something off only hides it. Nothing is deleted. With the server it counts for all devices.
 
 Queue
   Press "Add to queue" and tap the buttons in the order you want, then "Done adding".
@@ -25,9 +105,10 @@ Queue
 OBS (version 28 or newer; easier with the server, see the end)
   1. OBS: Tools > WebSocket Server Settings > Enable WebSocket server.
   2. OBS: Show Connect Info > copy the password.
-  3. Player: Set up > OBS stream > paste the password > Connect.
+  3. Player: Set up > More > OBS stream > paste the password > Connect.
   4. OBS: add a Browser source, tick "Local file", choose obs-overlay.html, width 1200, height 240.
   The overlay shows songs only, not short sounds, and is invisible while nothing plays.
+  5. Mic list for the crew: add another Browser source with obs-mics.html, width 1920, height 1080.
 
 ------------------------------------------------------------
 ON YOUR NETWORK (optional)
@@ -42,7 +123,7 @@ Sound comes from
   After opening or reloading the page, the sound device needs one tap before remotes can start songs.
 
 Before the first start: if you already use the player on this computer, open show-player.html once more
-and choose Set up > Music folder, so that all your shows and songs are really in the folder "music".
+and choose Set up > More > Music folder, so that all your shows and songs are really in the folder "music".
 
 Windows
   1. Install Python once from https://www.python.org/downloads/
@@ -61,6 +142,31 @@ Raspberry Pi, or an LXC container with Debian or Ubuntu
   Update later: copy the new folder over and run the same command again. Songs and shows stay.
   Give the machine a fixed address in your router, so the link stays the same.
 
+Update from an earlier version
+  1. Close the server window and make a copy of the folder "music" as a backup.
+  2. Copy everything from the new zip EXCEPT the folder "music" into your folder, and start the server again.
+     On a Raspberry Pi: copy the new folder over and run install-linux.sh again.
+  3. Reload the page twice on every device before you change anything, and refresh the browser sources in OBS.
+  At the first start the server sorts older shows into one folder each. A song that two shows use is then in both
+  folders. Songs placed directly in "music" go to the show "My show". Old tabs become parts.
+  Shows from another copy of the player: copy their folders from its "music" into this "music". If a folder with
+  the same name is there already, rename yours first, for example "Gala 2". Never let Windows merge two folders.
+
+Shows as text files
+  Every show has its own folder with its songs and a text file, for example music\Christmas\Christmas.md
+  It holds the parts, notes, songs, crops, volumes, colours and mics. Open it with Notepad.
+  - New show: copy "_Template.md" in the folder "music" and give the copy the name of your show.
+  - The folder "examples" has a short guide and sample shows. Copy one of the sample files into the
+    folder "music", and it appears in the player together with its example songs.
+  - Change the text and save it: the player follows within a few seconds.
+  - Change something in the player: the text file follows.
+  - Copy the whole folder of a show: a second show with the same songs. Rename the folder: the show follows.
+  - Leave "show-settings.json" in the folder. The player keeps its own data there, and the channel list too.
+  - A mistake changes nothing. "Christmas (please check).txt" then tells you the line and the mistake.
+  - Keep the last line of the file. It tells the server which version you changed.
+  - Older texts are in the folder "Old show texts". Copy one back to restore it.
+  - Deleting the text file does not delete the show. The queue and the live part are not in the text.
+
 Good to know
   - Anyone in your network can open the player, change shows and upload songs. Nobody can delete or
     replace song files through the player.
@@ -78,4 +184,9 @@ Good to know
   - A device without connection keeps its changes and shares them when it is back.
   - After an update: restart the server and reload the page once on every device, before changing anything.
   - OBS: add a Browser source with the address  http://ADDRESS:8080/obs-overlay.html  (Local file unticked).
-    No password or WebSocket setting is needed this way.
+    Mic list for the crew:  http://ADDRESS:8080/obs-mics.html  (width 1920, height 1080)
+    No WebSocket setting is needed this way.
+  - A simple page for phones:  http://ADDRESS:8080/play
+    The same page only for viewing:  http://ADDRESS:8080/view
+    It shows the live part, the sound buttons of each part and below them its mics.
+    Start and stop with a double tap. Nothing in the show can be changed there.

@@ -1,12 +1,36 @@
-Songs placed directly in this folder belong to the show "My show".
-Every folder in here is a show of its own. A folder inside a show becomes a part (or tab).
+Every folder in here is one show: its songs and its text file together.
 
   music/
-    Opening.mp3                     -> My show
     Christmas/                      -> show "Christmas"
+      Christmas.md                  -> the show as a text: parts, songs, notes, mics
+      show-settings.json            -> written by the player, please leave it there
       Bell.mp3
       First Dance/                  -> part "First Dance" in that show
         Waltz.mp3
 
-The player writes a file "show-settings.json" next to the songs. It keeps the
-running order, names, colours and volumes, so please leave it there.
+New show:     make a folder and put songs into it.
+Same again:   copy the whole folder of a show and rename the copy.
+From a text:  copy "_Template.md" and give the copy the name of your show. The player makes the folder.
+
+Songs placed directly in here go to the show "My show". The server moves them into that folder.
+The text files are made by the server. Sample shows are in the folder "examples" next to this folder.
+
+------------------------------------------------------------
+DEUTSCH
+
+Jeder Ordner hier ist eine Show: ihre Lieder und ihre Textdatei zusammen.
+
+  music/
+    Weihnachten/                    -> Show "Weihnachten"
+      Weihnachten.md                -> die Show als Text: Teile, Lieder, Notizen, Mikros
+      show-settings.json            -> schreibt der Player, bitte liegen lassen
+      Glocke.mp3
+      Erster Tanz/                  -> Teil "Erster Tanz" in dieser Show
+        Walzer.mp3
+
+Neue Show:      Ordner anlegen und Lieder hineinlegen.
+Noch einmal:    den ganzen Ordner einer Show kopieren und die Kopie umbenennen.
+Aus einem Text: "_Vorlage.md" kopieren und der Kopie den Namen der Show geben. Den Ordner macht der Player.
+
+Lieder direkt in diesem Ordner gehören zur Show "My show". Der Server verschiebt sie in deren Ordner.
+Die Textdateien macht der Server. Beispiele sind im Ordner "examples/Deutsch" neben diesem Ordner.

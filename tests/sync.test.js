@@ -19,14 +19,14 @@ if(seed===1){
  await all(ds,'name, colour and fade changed at once on three devices: all three kept',d=>{const p=d[0].pads.find(p=>p.src==='s1.mp3');return p.name==='Opening'&&p.color===5&&p.fade===1});
  await Promise.all([A.setInputFiles('#files','fx/s3.mp3'),B.setInputFiles('#files','fx/s4.mp3')]);
  await all(ds,'songs added on two devices at once',d=>d[0].pads.length===4);
- await Promise.all([['A',A],['B',B]].map(async([k,p])=>{await p.click('#newShow');await p.fill('#sName','Gala');await p.click('#sDone');}));
+ await Promise.all([['A',A],['B',B]].map(async([k,p])=>{await p.click('#shBtn');await p.click('#shNew');await p.fill('#nName','Gala');await p.click('#nOk');}));
  await all(ds,'two new shows with the same name at once stay two shows',d=>d.filter(s=>s.name==='Gala').length===2);
  await A.click('#run');await A.fill('#rText','1. Speech\n2. Waltz\n3. Sketch');await A.click('#rBuild');await all(ds,'running order reaches all',d=>d.some(s=>s.order&&s.tabs.length===3));
  const id=await A.evaluate(()=>T.show.id);for(const p of [B,C]){await p.selectOption('#showSel',id);await zz(200)}
  // B has the running order open while C adds a part
  await B.click('#run');await C.click('#addTab');await C.fill('#tName','Encore');await C.click('#tDone');await zz(900);await B.fill('#rText','1. Speech\n2. Tango\n3. Sketch');ok(/Encore/.test(await B.textContent('#rNote')),'editor mentions the new part');await B.click('#rBuild');await all(ds,'part added meanwhile survives',d=>{const s=d.find(s=>s.id===id);return s.tabs.map(t=>t.name).join()==='Speech,Tango,Sketch,Encore'});
  // offline
- await C.context().setOffline(true);await C.locator('.plus').first().waitFor();await C.setInputFiles('#files','fx/s1.mp3');await zz(800);await C.click('#renTab');await C.fill('#tName','Encore late');await C.click('#tDone');
+ await C.context().setOffline(true);await C.locator('.slot').first().waitFor();await C.setInputFiles('#files','fx/s1.mp3');await zz(800);await C.click('#renTab');await C.fill('#tName','Encore late');await C.click('#tDone');
  await A.click('#renShow');await A.fill('#sName','Gala 2027');await A.click('#sDone');await A.setInputFiles('#files','fx/s2.mp3');await zz(1500);await C.context().setOffline(false);
  await all(ds,'device comes back: its changes and the newer ones are both there',d=>{const s=d.find(s=>s.id===id);return s.name==='Gala 2027'&&s.tabs.some(t=>t.name==='Encore late')&&s.pads.length===2});
  // reload while offline-changed is covered by the stored base
@@ -42,7 +42,7 @@ if(seed===1){
  // restart of a device keeps working
  await B.reload();await zz(500);await all(ds,'after reload still the same');
  await A.click('#mode');await A.click('#renShow');await A.click('#sDel');await all(ds,'show deleted everywhere',d=>d.length===2);await A.click('#toast button');await all(ds,'undo restores it everywhere with songs',d=>d.length===3&&d.some(s=>s.pads.length===4));
- await A.selectOption('#showSel',{index:0});await zz(500);const E=await dev();await all([...ds,E],'a new device gets exactly the same');for(let i=0;i<60&&await E.evaluate(()=>T.lib.shows.some(S=>T.padsOf(S).some(p=>p.src===null)));i++)await zz(200);await E.locator('.pad').first().dblclick();await zz(700);ok(await E.locator('.pad.on').count()===1,'and plays');
+ await A.selectOption('#showSel',{label:'My show'});await zz(500);const E=await dev();await all([...ds,E],'a new device gets exactly the same');for(let i=0;i<60&&await E.evaluate(()=>T.lib.shows.some(S=>T.padsOf(S).some(p=>p.src===null)));i++)await zz(200);await E.locator('.pad').first().dblclick();await zz(700);ok(await E.locator('.pad.on').count()===1,'and plays');
 }else{
  // random changes on all devices, some of the time offline
  const ops=[(S)=>{const p=T.padsOf(S)[R%T.padsOf(S).length];if(p)p.name='n'+R},(S)=>{const p=T.padsOf(S)[R%T.padsOf(S).length];if(p)p.vol=R%101},(S)=>{S.tabs.push({id:T.uid(),name:'P'+R,pads:[]})},(S)=>{const a=S.tabs[R%S.tabs.length].pads,b=S.tabs[(R>>3)%S.tabs.length].pads,p=a.shift();if(p)b.push(p)},(S)=>{S.tabs.reverse()},(S)=>{const p=T.padsOf(S)[R%T.padsOf(S).length];if(p)(S.queue||=[]).push({q:T.uid(),id:p.id})},(S)=>{(S.queue||=[]).shift()},(S)=>{S.name='S'+R},(S)=>{const t=S.tabs[R%S.tabs.length];if(S.tabs.length>1&&!t.pads.length)S.tabs.splice(S.tabs.indexOf(t),1)}];

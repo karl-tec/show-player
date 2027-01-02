@@ -4,9 +4,10 @@ from pathlib import Path
 import zipfile
 
 ROOT = Path(__file__).resolve().parent.parent
-LOCAL = ['show-player.html', 'obs-overlay.html', 'How to use.txt', 'music/Put your songs here.txt']
-SERVER = LOCAL + ['Start server (Windows).bat', 'install-linux.sh', 'server/server.py', 'server/sw.js',
-                  'server/manifest.webmanifest', 'server/icon-180.png', 'server/icon-192.png', 'server/icon-512.png']
+LOCAL = ['show-player.html', 'obs-overlay.html', 'obs-mics.html', 'How to use.txt', 'Anleitung.txt', 'music/Put your songs here.txt']
+SERVER = LOCAL + ['play.html', 'Start server (Windows).bat', 'install-linux.sh', 'server/server.py', 'server/showtext.py', 'server/sw.js',
+                  'server/manifest.webmanifest', 'server/icon-180.png', 'server/icon-192.png', 'server/icon-512.png',
+                  *sorted(str(f.relative_to(ROOT).as_posix()) for f in (ROOT / 'examples').rglob('*') if f.is_file())]
 
 (ROOT / 'dist').mkdir(exist_ok=True)
 for name, files in (('show-player-local', LOCAL), ('show-player-server', SERVER)):
